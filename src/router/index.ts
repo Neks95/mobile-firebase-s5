@@ -18,16 +18,19 @@ const routes: RouteRecordRaw[] = [
     path: '/home',
     name: 'Home',
     component: Login,
+    meta: { requiresAuth: true, roles: ['user', 'admin'] }
   },
   {
     path : '/accueil',
     name : 'Accueil' ,
     component: Accueil,
+    meta: { requiresAuth: true, roles: ['user', 'admin'] }
   },
   {
     path: '/jeux/:id',
     name: 'Fiche',
     component: Fiche,
+    meta: { requiresAuth: true, roles: ['user', 'admin'] }
   }
 ];
 

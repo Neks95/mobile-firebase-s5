@@ -60,6 +60,7 @@ import {
 } from "@ionic/vue";
 import { auth } from "@/firebase";
 import router from "@/router";
+import { creerProfileUser } from "@/services/userService";
 
 const email = ref("");
 const password = ref("");
@@ -83,7 +84,8 @@ async function submit() {
 
   try {
     if (isRegistering.value) {
-      await createUserWithEmailAndPassword(auth, email.value, password.value);
+      const u = await createUserWithEmailAndPassword(auth, email.value, password.value);
+      await creerProfileUser(u.user, 'user');
     } else {
       await signInWithEmailAndPassword(auth, email.value, password.value);
     }
