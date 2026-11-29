@@ -22,7 +22,23 @@
     </ion-header>
 
     <ion-content>
-      <h2 class="section-title">Catalogue de jeux du moment</h2>
+      <div class="header-row">
+        <h2 class="section-title">Catalogue de jeux du moment</h2>
+        <ion-button
+          
+          size="small"
+          fill="outline"
+          :disabled="insertionEnCours || chargement"
+          @click="reinsererJeuxTest"
+        >
+          <ion-icon slot="start" :icon="refreshOutline" />
+          {{ insertionEnCours ? "Insertion..." : "Réinsérer jeux test" }}
+        </ion-button>
+      </div>
+
+      <p v-if="messageSeed" class="feedback-msg success-msg">{{ messageSeed }}</p>
+      <p v-if="erreurSeed" class="feedback-msg error-msg">{{ erreurSeed }}</p>
+
       <div v-if="chargement" class="spinner-container">
         <ion-spinner name="crescent"></ion-spinner>
       </div>
@@ -30,7 +46,7 @@
         <ion-row>
           <ion-col
             v-for="jeu in jeux"
-            :key="jeu.titre"
+            :key="jeu.id ?? jeu.titre"
             size="12"
             size-md="6"
             size-lg="4"
@@ -59,15 +75,18 @@ import {
   IonToolbar,
   IonSpinner,
 } from "@ionic/vue";
-import { logOutOutline } from "ionicons/icons";
+import { logOutOutline, refreshOutline } from "ionicons/icons";
 import { useAuth } from "@/composable/useAuth";
-import { getJeux, type Jeu } from "@/jeux";
+import { getJeux, insererTousLesJeux, type Jeu } from "@/jeux";
 import JeuxCard from "@/views/JeuxCard.vue";
 
-const { user, logOut } = useAuth();
+const { user, isAdmin, logOut } = useAuth();
 
 const jeux = ref<Jeu[] | undefined | null>(null);
 const chargement = ref(true);
+const insertionEnCours = ref(false);
+const messageSeed = ref("");
+const erreurSeed = ref("");
 
 const init = computed(
   () => user.value?.email?.charAt(0).toUpperCase() ?? "?"
@@ -80,6 +99,28 @@ async function charger() {
     console.error(error);
   } finally {
     chargement.value = false;
+  }
+}
+
+async function reinsererJeuxTest() {
+  if (insertionEnCours.value) return;
+
+  insertionEnCours.value = true;
+  messageSeed.value = "";
+  erreurSeed.value = "";
+
+  try {
+    await insererTousLesJeux();
+    await charger();
+    messageSeed.value = "Les jeux de test ont bien été insérés.";
+  } catch (error) {
+    console.error(error);
+    erreurSeed.value =
+      error instanceof Error
+        ? error.message
+        : "Erreur lors de l'insertion des jeux de test.";
+  } finally {
+    insertionEnCours.value = false;
   }
 }
 
@@ -143,11 +184,34 @@ ion-content {
   --background: #f4f6fa;
 }
 
-.section-title {
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
   margin: 18px 16px 6px;
+}
+
+.section-title {
+  margin: 0;
   color: #1c2434;
   font-size: 1.15rem;
   font-weight: 700;
+}
+
+.feedback-msg {
+  margin: 6px 16px 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.success-msg {
+  color: #157347;
+}
+
+.error-msg {
+  color: #b02a37;
 }
 
 .spinner-container {
