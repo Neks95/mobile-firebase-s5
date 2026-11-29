@@ -22,15 +22,88 @@
     </ion-header>
 
     <ion-content>
+      <!-- Barre de recherche -->
+      <ion-searchbar
+        v-model="recherche"
+        placeholder="Rechercher par titre ou éditeur"
+        animated
+        class="searchbar"
+      />
+
+      <!-- Filtres -->
+      <div class="filters">
+        <ion-segment v-model="categorieFiltre">
+          <ion-segment-button value="all">
+            <ion-label>Tous</ion-label>
+          </ion-segment-button>
+          <ion-segment-button value="Solo">
+            <ion-label>Solo</ion-label>
+          </ion-segment-button>
+          <ion-segment-button value="Multiplayer">
+            <ion-label>Multi</ion-label>
+          </ion-segment-button>
+        </ion-segment>
+
+        <div class="filters-row">
+          <ion-item>
+            <ion-label position="stacked">Plateforme</ion-label>
+            <ion-select v-model="plateformeFiltre" interface="action-sheet" placeholder="Toutes">
+              <ion-select-option :value="''">Toutes</ion-select-option>
+              <ion-select-option v-for="p in plateformesDisponibles" :key="p" :value="p">
+                {{ p }}
+              </ion-select-option>
+            </ion-select>
+          </ion-item>
+
+          <ion-item>
+            <ion-label position="stacked">Genre</ion-label>
+            <ion-select v-model="genreFiltre" interface="action-sheet" placeholder="Tous">
+              <ion-select-option :value="''">Tous</ion-select-option>
+              <ion-select-option v-for="g in genresDisponibles" :key="g" :value="g">
+                {{ g }}
+              </ion-select-option>
+            </ion-select>
+          </ion-item>
+
+          <ion-item>
+            <ion-label position="stacked">Tri</ion-label>
+            <ion-select v-model="tri" interface="action-sheet">
+              <ion-select-option value="avis">Avis (mieux notés)</ion-select-option>
+              <ion-select-option value="prix-asc">Prix croissant</ion-select-option>
+              <ion-select-option value="prix-desc">Prix décroissant</ion-select-option>
+              <ion-select-option value="annee">Année (plus récents)</ion-select-option>
+            </ion-select>
+          </ion-item>
+        </div>
+
+        <div class="filters-row checkboxes">
+          <ion-item lines="none">
+            <ion-checkbox v-model="gratuitUniquement" />
+            <ion-label>Gratuit uniquement</ion-label>
+          </ion-item>
+          <ion-item lines="none">
+            <ion-checkbox v-model="enligneFiltre" />
+            <ion-label>En ligne</ion-label>
+          </ion-item>
+          <ion-item lines="none">
+            <ion-checkbox v-model="enLocalFiltre" />
+            <ion-label>Multijoueur local</ion-label>
+          </ion-item>
+        </div>
+      </div>
+
       <h2 class="section-title">Catalogue de jeux du moment</h2>
+      <p class="count">{{ jeuxAffiche.length }} jeu(x)</p>
+
       <div v-if="chargement" class="spinner-container">
         <ion-spinner name="crescent"></ion-spinner>
       </div>
+
       <ion-grid v-else>
         <ion-row>
           <ion-col
-            v-for="jeu in jeux"
-            :key="jeu.titre"
+            v-for="jeu in jeuxAffiche"
+            :key="jeu.id ?? jeu.titre"
             size="12"
             size-md="6"
             size-lg="4"
@@ -38,52 +111,204 @@
             <JeuxCard :jeux="jeu" />
           </ion-col>
         </ion-row>
+
+        <div v-if="!jeuxAffiche.length" class="empty">
+          <p>Aucun jeu ne correspond à vos critères.</p>
+          <ion-button fill="outline" size="small" @click="reinitialiserFiltres">
+            Réinitialiser les filtres
+          </ion-button>
+        </div>
       </ion-grid>
     </ion-content>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed">
+      <ion-fab-button @click="allerAjouter">
+        <ion-icon :icon="add" />
+      </ion-fab-button>
+    </ion-fab>
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
 import {
   IonButton,
   IonButtons,
+  IonCheckbox,
   IonCol,
   IonContent,
+  IonFab,
+  IonFabButton,
   IonGrid,
   IonHeader,
   IonIcon,
+  IonItem,
+  IonLabel,
   IonPage,
   IonRow,
+  IonSearchbar,
+  IonSegment,
+  IonSegmentButton,
+  IonSelect,
+  IonSelectOption,
+  IonSpinner,
   IonTitle,
   IonToolbar,
-  IonSpinner,
+  onIonViewWillEnter
 } from "@ionic/vue";
-import { logOutOutline } from "ionicons/icons";
+import { add, logOutOutline } from "ionicons/icons";
 import { useAuth } from "@/composable/useAuth";
 import { getJeux, type Jeu } from "@/jeux";
+import { extrairePrix } from "@/util";
 import JeuxCard from "@/views/JeuxCard.vue";
 
+const router = useRouter();
 const { user, logOut } = useAuth();
 
-const jeux = ref<Jeu[] | undefined | null>(null);
+const jeux = ref<Jeu[]>([]);
 const chargement = ref(true);
+
+// Recherche
+const recherche = ref("");
+
+// Filtres
+const plateformeFiltre = ref("");
+const genreFiltre = ref("");
+const categorieFiltre = ref("all");
+const gratuitUniquement = ref(false);
+const enligneFiltre = ref(false);
+const enLocalFiltre = ref(false);
+
+// Tri
+const tri = ref("avis");
 
 const init = computed(
   () => user.value?.email?.charAt(0).toUpperCase() ?? "?"
 );
 
+const plateformesDisponibles = computed(() => {
+  const set = new Set<string>();
+  jeux.value.forEach((jeu) => {
+    if (Array.isArray(jeu.plateforme)) {
+      jeu.plateforme.forEach((p) => {
+        if (p) set.add(p);
+      });
+    }
+  });
+  return [...set].sort();
+});
+
+const genresDisponibles = computed(() => {
+  const set = new Set<string>();
+  jeux.value.forEach((jeu) => {
+    if (jeu.genre) set.add(jeu.genre);
+  });
+  return [...set].sort();
+});
+
+const jeuxAffiche = computed(() => {
+  const q = recherche.value.trim().toLowerCase();
+
+  const liste = jeux.value.filter((jeu) => {
+    if (!jeu) return false;
+
+    // Recherche par titre ou éditeur
+    if (q) {
+      const dansTitre = (jeu.titre ?? "").toLowerCase().includes(q);
+      const dansEditeur = (jeu.editeur ?? "").toLowerCase().includes(q);
+      if (!dansTitre && !dansEditeur) return false;
+    }
+
+    // Filtre plateforme (string[])
+    if (
+      plateformeFiltre.value &&
+      (!Array.isArray(jeu.plateforme) || !jeu.plateforme.includes(plateformeFiltre.value))
+    ) {
+      return false;
+    }
+
+    // Filtre genre
+    if (genreFiltre.value && jeu.genre !== genreFiltre.value) {
+      return false;
+    }
+
+    // Filtre catégorie (Solo / Multiplayer)
+    if (
+      categorieFiltre.value !== "all" &&
+      jeu.categorie !== categorieFiltre.value
+    ) {
+      return false;
+    }
+
+    // Filtre prix : uniquement les gratuits
+    if (gratuitUniquement.value && extrairePrix(jeu.prix) !== 0) {
+      return false;
+    }
+
+    // Modes disponibles
+    if (enligneFiltre.value && !jeu.enligne) {
+      return false;
+    }
+    if (enLocalFiltre.value && !jeu.enLocal) {
+      return false;
+    }
+
+    return true;
+  });
+
+  const trie = [...liste];
+  switch (tri.value) {
+    case "prix-asc":
+      trie.sort((a, b) => extrairePrix(a.prix) - extrairePrix(b.prix));
+      break;
+    case "prix-desc":
+      trie.sort((a, b) => extrairePrix(b.prix) - extrairePrix(a.prix));
+      break;
+    case "annee":
+      trie.sort((a, b) => (b.anneeSortie ?? 0) - (a.anneeSortie ?? 0));
+      break;
+    case "avis":
+    default:
+      trie.sort((a, b) => (b.avis ?? 0) - (a.avis ?? 0));
+      break;
+  }
+
+  return trie;
+});
+
+function reinitialiserFiltres() {
+  recherche.value = "";
+  plateformeFiltre.value = "";
+  genreFiltre.value = "";
+  categorieFiltre.value = "all";
+  gratuitUniquement.value = false;
+  enligneFiltre.value = false;
+  enLocalFiltre.value = false;
+  tri.value = "avis";
+}
+
 async function charger() {
+  chargement.value = true;
   try {
-    jeux.value = await getJeux();
+    const data = await getJeux();
+    jeux.value = Array.isArray(data) ? data : [];
   } catch (error) {
-    console.error(error);
+    console.error("Erreur lors du chargement des jeux :", error);
+    jeux.value = [];
   } finally {
     chargement.value = false;
   }
 }
 
-onMounted(charger);
+onIonViewWillEnter
+(() => {
+  charger();
+});
+
+function allerAjouter() {
+  router.push("/ajouter");
+}
 </script>
 
 <style scoped>
@@ -125,11 +350,6 @@ ion-toolbar {
   text-align: right;
 }
 
-.salut {
-  font-size: 0.7rem;
-  opacity: 0.75;
-}
-
 .email {
   font-size: 0.78rem;
   font-weight: 600;
@@ -143,11 +363,52 @@ ion-content {
   --background: #f4f6fa;
 }
 
+.searchbar {
+  --background: #ffffff;
+  padding-top: 8px;
+}
+
+.filters {
+  padding: 0 12px;
+}
+
+.filters-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.filters-row ion-item {
+  --background: #ffffff;
+  --border-radius: 10px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.filters-row.checkboxes {
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+  flex-wrap: wrap;
+}
+
+.filters-row.checkboxes ion-item {
+  --background: transparent;
+  --padding-start: 0;
+  font-size: 0.85rem;
+}
+
 .section-title {
   margin: 18px 16px 6px;
   color: #1c2434;
   font-size: 1.15rem;
   font-weight: 700;
+}
+
+.count {
+  margin: 0 16px 8px;
+  color: #737d90;
+  font-size: 0.8rem;
 }
 
 .spinner-container {
@@ -160,10 +421,19 @@ ion-content {
   color: var(--ion-color-primary);
 }
 
-/* Sur petit écran, on cache le texte pour garder de la place */
+.empty {
+  padding: 40px 16px;
+  text-align: center;
+  color: #737d90;
+}
+
 @media (max-width: 480px) {
   .user-info {
     display: none;
+  }
+
+  .filters-row {
+    grid-template-columns: 1fr;
   }
 }
 </style>

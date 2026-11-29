@@ -25,7 +25,7 @@
 
       <div class="card-footer">
         <span class="platforms">
-          {{ jeux.plateforme.join(" · ") }}
+          {{ (jeux.plateforme ?? []).join(" · ") }}
         </span>
         <span class="price">{{ jeux.prix }} $</span>
       </div>

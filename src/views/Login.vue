@@ -36,6 +36,18 @@
           {{ isRegistering ? "Vous avez deja un compte ? , se connecter" : "Creer un compte" }}
         </ion-button>
       </form>
+
+      <div class="seed-box">
+        <ion-button
+          expand="block"
+          fill="outline"
+          :disabled="seedEnCours"
+          @click="repeupler"
+        >
+          {{ seedEnCours ? "Repeuplement..." : "Repeupler Firebase (jeux de test)" }}
+        </ion-button>
+        <p v-if="seedMessage" class="seed-message">{{ seedMessage }}</p>
+      </div>
     </ion-content>
   </ion-page>
 </template>
@@ -61,6 +73,7 @@ import {
 import { auth } from "@/firebase";
 import router from "@/router";
 import { creerProfileUser } from "@/services/userService";
+import { insererTousLesJeux } from "@/jeux";
 
 const email = ref("");
 const password = ref("");
@@ -68,6 +81,9 @@ const isRegistering = ref(false);
 const user = ref<User | null>(null);
 const error = ref("");
 const ionRouter = useIonRouter();
+
+const seedEnCours = ref(false);
+const seedMessage = ref("");
 
 let unsubscribe: (() => void) | undefined;
 
@@ -98,4 +114,31 @@ async function submit() {
 async function logOut() {
   await signOut(auth);
 }
+
+async function repeupler() {
+  seedEnCours.value = true;
+  seedMessage.value = "";
+  try {
+    await insererTousLesJeux();
+    seedMessage.value = "Base repeuplée avec succès (19 jeux).";
+  } catch (err) {
+    seedMessage.value =
+      err instanceof Error ? err.message : "Erreur lors du repeuplement.";
+  } finally {
+    seedEnCours.value = false;
+  }
+}
 </script>
+
+<style scoped>
+.seed-box {
+  margin-top: 24px;
+}
+
+.seed-message {
+  margin: 8px 4px 0;
+  font-size: 0.85rem;
+  color: #3659d9;
+  text-align: center;
+}
+</style>
