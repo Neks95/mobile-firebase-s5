@@ -418,6 +418,8 @@ async function submit() {
     categorie: categorie.value === "Multiplayer" ? "Multiplayer" : "Solo",
     plateforme: plateforme.value,
     prix: prix.value.trim() || "0",
+    nbAvis : 0,
+    sommeNotes : Number(avis.value) || 0,
     avis: Number(avis.value) || 0,
     pegi: Number(pegi.value) || 3,
     taille: Number(taille.value) || 0,

@@ -12,19 +12,19 @@
             <ion-button fill="clear" color="danger" @click="logOut()">
               <ion-icon slot="icon-only" :icon="logOutOutline" />
             </ion-button>
+              <ion-button fill="clear" color="primary" @click="allerAjouter()">
+              <ion-icon slot="icon-only" :icon="add" />
+            </ion-button>
+            
           </div>
+          {{ isAdmin }}
         </ion-buttons>
       </ion-toolbar>
     </ion-header>
 
     <ion-content>
       <!-- Barre de recherche -->
-      <ion-searchbar
-        v-model="recherche"
-        placeholder="Rechercher par titre ou éditeur"
-        animated
-        class="searchbar"
-      />
+      <ion-searchbar v-model="recherche" placeholder="Rechercher par titre ou éditeur" animated class="searchbar" />
 
       <!-- Filtres -->
       <div class="filters">
@@ -43,17 +43,9 @@
         <div class="filters-row">
           <ion-item>
             <ion-label position="stacked">Plateforme</ion-label>
-            <ion-select
-              v-model="plateformeFiltre"
-              interface="action-sheet"
-              placeholder="Toutes"
-            >
+            <ion-select v-model="plateformeFiltre" interface="action-sheet" placeholder="Toutes">
               <ion-select-option :value="''">Toutes</ion-select-option>
-              <ion-select-option
-                v-for="p in plateformesDisponibles"
-                :key="p"
-                :value="p"
-              >
+              <ion-select-option v-for="p in plateformesDisponibles" :key="p" :value="p">
                 {{ p }}
               </ion-select-option>
             </ion-select>
@@ -61,17 +53,9 @@
 
           <ion-item>
             <ion-label position="stacked">Genre</ion-label>
-            <ion-select
-              v-model="genreFiltre"
-              interface="action-sheet"
-              placeholder="Tous"
-            >
+            <ion-select v-model="genreFiltre" interface="action-sheet" placeholder="Tous">
               <ion-select-option :value="''">Tous</ion-select-option>
-              <ion-select-option
-                v-for="g in genresDisponibles"
-                :key="g"
-                :value="g"
-              >
+              <ion-select-option v-for="g in genresDisponibles" :key="g" :value="g">
                 {{ g }}
               </ion-select-option>
             </ion-select>
@@ -113,13 +97,7 @@
 
       <ion-grid v-else>
         <ion-row>
-          <ion-col
-            v-for="jeu in jeuxPagines"
-            :key="jeu.id ?? jeu.titre"
-            size="12"
-            size-md="6"
-            size-lg="4"
-          >
+          <ion-col v-for="jeu in jeuxPagines" :key="jeu.id ?? jeu.titre" size="12" size-md="6" size-lg="4">
             <JeuxCard :jeux="jeu" />
           </ion-col>
         </ion-row>
@@ -132,23 +110,12 @@
         </div>
       </ion-grid>
 
-      <ion-infinite-scroll
-        threshold="100px"
-        :disabled="!hasMore"
-        @ionInfinite="loadMore($event)"
-      >
-        <ion-infinite-scroll-content
-          loading-spinner="crescent"
-          loading-text="Chargement..."
-        />
+      <ion-infinite-scroll threshold="100px" :disabled="!hasMore" @ionInfinite="loadMore($event)">
+        <ion-infinite-scroll-content loading-spinner="crescent" loading-text="Chargement..." />
       </ion-infinite-scroll>
-    </ion-content>
 
-    <ion-fab vertical="bottom" horizontal="end" slot="fixed">
-      <ion-fab-button @click="allerAjouter">
-        <ion-icon :icon="add" />
-      </ion-fab-button>
-    </ion-fab>
+    
+    </ion-content>
   </ion-page>
 </template>
 
@@ -190,7 +157,7 @@ import { extrairePrix } from "@/util";
 import JeuxCard from "@/views/JeuxCard.vue";
 
 const router = useRouter();
-const { user, logOut } = useAuth();
+const { user, logOut, isAdmin } = useAuth();
 
 const jeux = ref<Jeu[]>([]);
 const chargement = ref(true);
@@ -380,6 +347,13 @@ ion-toolbar {
   --color: #ffffff;
 }
 
+ion-fab {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 9999;
+}
+
 .app-title {
   font-size: 1.1rem;
   font-weight: 700;
@@ -463,10 +437,6 @@ ion-content {
 
 .section-title {
   margin: 18px 16px 6px;
-}
-
-.section-title {
-  margin: 0;
   color: #1c2434;
   font-size: 1.15rem;
   font-weight: 700;

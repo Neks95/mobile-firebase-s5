@@ -25,13 +25,15 @@ export async function creerProfileUser(user: User, role: UserRole = 'user' ) {
     }
 }
 
-export async function getUserRole(uid: string): Promise<UserRole>{
-    const userRef = doc(db, 'users', uid);
-    const userSnap = await getDoc(userRef);
+// Dans userService.ts
+export async function getUserRole(uid: string): Promise<UserRole> {
+  const userRef = doc(db, 'users', uid);
+  const userSnap = await getDoc(userRef);
 
-    if (!userSnap.exists()) {
-        return 'user';
-    }
+  if (!userSnap.exists()) {
+    return 'user';
+  }
 
-    return userSnap.data().role === 'admin' ? 'admin' : 'user';
+  const rawRole = String(userSnap.data().role ?? '').trim();
+  return rawRole === 'admin' ? 'admin' : 'user';
 }

@@ -1,42 +1,48 @@
-import { createRouter, createWebHistory } from '@ionic/vue-router';
-import type { RouteRecordRaw } from 'vue-router';
+import { createRouter, createWebHistory } from "@ionic/vue-router";
+import type { RouteRecordRaw } from "vue-router";
 
-import { auth } from '@/firebase';
-import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from "@/firebase";
+import { authReady, useAuth } from "@/composable/useAuth";
 
-import Login from '../views/Login.vue';
-import Accueil from '@/views/Accueil.vue';
-import Fiche from '@/views/Fiche.vue';
-import AjouterJeu from '@/views/AjouterJeu.vue';
+import Login from "../views/Login.vue";
+import Accueil from "@/views/Accueil.vue";
+import Fiche from "@/views/Fiche.vue";
+import AjouterJeu from "@/views/AjouterJeu.vue";
+import AccesRefuse from "@/views/AccesRefuse.vue";
 
 const routes: RouteRecordRaw[] = [
   {
-    path: '/',
-    redirect: '/home',
+    path: "/",
+    redirect: "/home",
   },
   {
-    path: '/home',
-    name: 'Home',
+    path: "/home",
+    name: "Home",
     component: Login,
-    meta: { requiresAuth: false, roles: ['user', 'admin'] },
+    meta: { requiresAuth: false },
   },
   {
-    path: '/accueil',
-    name: 'Accueil',
+    path: "/accueil",
+    name: "Accueil",
     component: Accueil,
-    meta: { requiresAuth: true, roles: ['user', 'admin'] },
+    meta: { requiresAuth: true, roles: ["user", "admin"] },
   },
   {
-    path: '/jeux/:id',
-    name: 'Fiche',
+    path: "/jeux/:id",
+    name: "Fiche",
     component: Fiche,
-    meta: { requiresAuth: true, roles: ['user', 'admin'] },
+    meta: { requiresAuth: true, roles: ["user", "admin"] },
   },
   {
-    path: '/ajouter',
-    name: 'AjouterJeu',
+    path: "/ajouter",
+    name: "AjouterJeu",
     component: AjouterJeu,
-    meta: { requiresAuth: false, roles: ['user', 'admin'] },
+    meta: { requiresAuth: true, roles: ["admin"] },
+  },
+  {
+    path: "/refuser",
+    name: "Refuser",
+    component: AccesRefuse,
   },
 ];
 
@@ -45,19 +51,24 @@ const router = createRouter({
   routes,
 });
 
-const authPrete = new Promise<void>((resolve) => {
-  const desabonner = onAuthStateChanged(auth, () => {
-    desabonner();
-    resolve();
-  });
-});
-
 router.beforeEach(async (to) => {
-  await authPrete;
+  await authReady;
   const estConnecte = !!auth.currentUser;
 
   if (to.meta.requiresAuth === true && !estConnecte) {
-    return '/home';
+    return "/home";
+  }
+
+  const rolesAutorises = to.meta.roles as string[] | undefined;
+  if (rolesAutorises && rolesAutorises.length > 0) {
+    if (!estConnecte) {
+      return "/home";
+    }
+
+    const { role } = useAuth();
+    if (!role.value || !rolesAutorises.includes(role.value)) {
+      return "/refuser";
+    }
   }
 });
 
