@@ -1,7 +1,8 @@
 import { collection, addDoc, getDocs, doc, getDoc } from "firebase/firestore";
 import { db } from "./firebase"; // Votre instance Firestore
 
-// 1. Définissez la structure de votre jeu
+const CLOUD_NAME = "p14xlmbv";
+
 export interface Jeu {
   id?: string;
   titre: string;
@@ -18,6 +19,16 @@ export interface Jeu {
   photo_detail: string[];
   enligne: boolean;
   enLocal: boolean;
+}
+
+// Transforme un chemin local ("/photos/zeldabow.jpg") en URL Cloudinary finale
+function toCloudinaryUrl(localPath: string): string {
+  if (localPath.startsWith("http://") || localPath.startsWith("https://")) {
+    return localPath;
+  }
+  const fileName = localPath.split("/").pop() || localPath;
+  const publicId = fileName.replace(/\.[^/.]+$/, "");
+  return `https://res.cloudinary.com/${CLOUD_NAME}/image/upload/f_auto,q_auto,w_500/${publicId}`;
 }
 
 const jeuxDeTest: Jeu[] = [
@@ -327,9 +338,14 @@ const jeuxDeTest: Jeu[] = [
   },
 ];
 
-// 2. Créez une fonction réutilisable pour ajouter un jeu
 export async function ajouterUnJeu(donneesJeu: Jeu): Promise<string> {
-  const docRef = await addDoc(collection(db, "jeux"), donneesJeu);
+  const jeuFormate: Jeu = {
+    ...donneesJeu,
+    photo_couverture: toCloudinaryUrl(donneesJeu.photo_couverture),
+    photo_detail: donneesJeu.photo_detail.map(toCloudinaryUrl),
+  };
+
+  const docRef = await addDoc(collection(db, "jeux"), jeuFormate);
   console.log("Jeu ajouté avec succès ! ID :", docRef.id);
   return docRef.id;
 }

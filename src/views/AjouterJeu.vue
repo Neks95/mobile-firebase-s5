@@ -22,12 +22,29 @@
             />
           </ion-item>
 
+          <!-- Genre : dropdown des existants ou nouveau genre -->
           <ion-item>
+            <ion-label position="stacked">Genre</ion-label>
+            <ion-select
+              v-model="genreSelection"
+              interface="action-sheet"
+              placeholder="Choisir un genre"
+            >
+              <ion-select-option v-for="g in genresDisponibles" :key="g" :value="g">
+                {{ g }}
+              </ion-select-option>
+              <ion-select-option value="__nouveau__">
+                + Nouveau genre...
+              </ion-select-option>
+            </ion-select>
+          </ion-item>
+
+          <ion-item v-if="genreSelection === '__nouveau__'">
             <ion-input
-              v-model="genre"
-              label="Genre"
+              v-model="nouveauGenre"
+              label="Nom du nouveau genre"
               label-placement="stacked"
-              placeholder="Ex. RPG, Sport..."
+              placeholder="Ex. Metroidvania, Stratégie..."
             />
           </ion-item>
 
@@ -117,22 +134,79 @@
             />
           </ion-item>
 
-          <ion-item>
-            <ion-input
-              v-model="photoCouverture"
-              label="Photo de couverture (chemin)"
-              label-placement="stacked"
-              placeholder="/photos/mon-jeu.jpg"
-            />
+          <!-- Upload photo de couverture -->
+          <ion-item lines="none">
+            <div class="upload-section">
+              <ion-label>Photo de couverture</ion-label>
+              <input
+                ref="coverInputRef"
+                type="file"
+                accept="image/*"
+                hidden
+                @change="onCoverSelected"
+              />
+              <ion-button
+                type="button"
+                fill="outline"
+                size="small"
+                :disabled="uploadingCover"
+                @click="coverInputRef?.click()"
+              >
+                <ion-spinner v-if="uploadingCover" slot="start" name="crescent" />
+                {{ uploadingCover ? "Envoi..." : "Choisir une couverture" }}
+              </ion-button>
+
+              <img
+                v-if="photoCouverture"
+                :src="photoCouverture"
+                alt="Couverture"
+                class="preview-cover"
+              />
+            </div>
           </ion-item>
 
-          <ion-item>
-            <ion-input
-              v-model="photoDetail"
-              label="Photos détail (séparées par des virgules)"
-              label-placement="stacked"
-              placeholder="/photos/detail1.jpg, /photos/detail2.jpg"
-            />
+          <!-- Upload photos détail (multiple) -->
+          <ion-item lines="none">
+            <div class="upload-section">
+              <ion-label>Photos détail</ion-label>
+              <input
+                ref="detailInputRef"
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                @change="onDetailsSelected"
+              />
+              <ion-button
+                type="button"
+                fill="outline"
+                size="small"
+                :disabled="uploadingDetails"
+                @click="detailInputRef?.click()"
+              >
+                <ion-spinner v-if="uploadingDetails" slot="start" name="crescent" />
+                {{ uploadingDetails ? "Envoi..." : "Ajouter des photos détail" }}
+              </ion-button>
+
+              <div v-if="photoDetailList.length" class="details-grid">
+                <div
+                  v-for="(url, index) in photoDetailList"
+                  :key="url + index"
+                  class="detail-thumb"
+                >
+                  <img :src="url" :alt="`Détail ${index + 1}`" />
+                  <ion-button
+                    type="button"
+                    size="small"
+                    color="danger"
+                    fill="solid"
+                    @click="removeDetailPhoto(index)"
+                  >
+                    ×
+                  </ion-button>
+                </div>
+              </div>
+            </div>
           </ion-item>
 
           <ion-item lines="none">
@@ -148,7 +222,11 @@
 
         <p v-if="erreur" class="erreur" role="alert">{{ erreur }}</p>
 
-        <ion-button expand="block" type="submit" :disabled="envoi">
+        <ion-button
+          expand="block"
+          type="submit"
+          :disabled="envoi || uploadingCover || uploadingDetails"
+        >
           {{ envoi ? "Ajout en cours..." : "Ajouter le jeu" }}
         </ion-button>
       </form>
@@ -157,7 +235,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import {
   IonBackButton,
@@ -175,10 +253,14 @@ import {
   IonSegmentButton,
   IonSelect,
   IonSelectOption,
+  IonSpinner,
   IonTitle,
   IonToolbar,
 } from "@ionic/vue";
-import { ajouterUnJeu, type Jeu } from "@/jeux";
+import { ajouterUnJeu, getJeux, type Jeu } from "@/jeux";
+
+const CLOUD_NAME = "p14xlmbv";
+const UPLOAD_PRESET = "jeux_mobile_unsigned";
 
 const router = useRouter();
 
@@ -193,23 +275,122 @@ const plateformes = [
   "Mobile",
 ];
 
+// Genres par défaut + genres existants récupérés depuis Firestore
+const genresDisponibles = ref<string[]>([
+  "Action-Aventure",
+  "Aventure",
+  "Bac à sable",
+  "Battle Royale",
+  "Combat",
+  "Course",
+  "FPS",
+  "Horreur",
+  "Plateforme",
+  "Roguelike",
+  "RPG",
+  "Simulation",
+  "Social",
+  "Sport",
+]);
+
 const titre = ref("");
-const genre = ref("");
+const genreSelection = ref("");
+const nouveauGenre = ref("");
 const editeur = ref("");
 const anneeSortie = ref("");
 const categorie = ref("Solo");
 const plateforme = ref<string[]>([]);
 const prix = ref("");
 const avis = ref("");
-const pegi = ref("12");
+const pegi = ref(12);
 const taille = ref("");
 const photoCouverture = ref("");
-const photoDetail = ref("");
+const photoDetailList = ref<string[]>([]);
 const enligne = ref(false);
 const enLocal = ref(false);
 
+const coverInputRef = ref<HTMLInputElement | null>(null);
+const detailInputRef = ref<HTMLInputElement | null>(null);
+const uploadingCover = ref(false);
+const uploadingDetails = ref(false);
+
 const erreur = ref("");
 const envoi = ref(false);
+
+onMounted(async () => {
+  try {
+    const jeux = await getJeux();
+    const existants = jeux.map((j) => j.genre.trim()).filter(Boolean);
+    genresDisponibles.value = Array.from(
+      new Set([...genresDisponibles.value, ...existants])
+    ).sort((a, b) => a.localeCompare(b, "fr"));
+  } catch {
+    // Garde la liste par défaut si Firestore est inaccessible
+  }
+});
+
+async function uploadToCloudinary(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("upload_preset", UPLOAD_PRESET);
+
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
+    {
+      method: "POST",
+      body: formData,
+    }
+  );
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error?.message || "Échec de l'envoi vers Cloudinary.");
+  }
+
+  // Retourne l'URL optimisée cohérente avec vos autres jeux
+  return `https://res.cloudinary.com/${CLOUD_NAME}/image/upload/f_auto,q_auto,w_500/${data.public_id}`;
+}
+
+async function onCoverSelected(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+
+  erreur.value = "";
+  uploadingCover.value = true;
+  try {
+    photoCouverture.value = await uploadToCloudinary(file);
+  } catch (e) {
+    erreur.value =
+      e instanceof Error ? e.message : "Erreur lors de l'upload de la couverture.";
+  } finally {
+    uploadingCover.value = false;
+    input.value = "";
+  }
+}
+
+async function onDetailsSelected(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const files = input.files ? Array.from(input.files) : [];
+  if (!files.length) return;
+
+  erreur.value = "";
+  uploadingDetails.value = true;
+  try {
+    const urls = await Promise.all(files.map((file) => uploadToCloudinary(file)));
+    photoDetailList.value.push(...urls);
+  } catch (e) {
+    erreur.value =
+      e instanceof Error ? e.message : "Erreur lors de l'upload des photos détail.";
+  } finally {
+    uploadingDetails.value = false;
+    input.value = "";
+  }
+}
+
+function removeDetailPhoto(index: number) {
+  photoDetailList.value.splice(index, 1);
+}
 
 async function submit() {
   erreur.value = "";
@@ -219,14 +400,19 @@ async function submit() {
     return;
   }
 
-  const photo_detail = photoDetail.value
-    .split(",")
-    .map((p) => p.trim())
-    .filter(Boolean);
+  const genreFinal =
+    genreSelection.value === "__nouveau__"
+      ? nouveauGenre.value.trim()
+      : genreSelection.value.trim();
+
+  if (!genreFinal) {
+    erreur.value = "Veuillez sélectionner ou saisir un genre.";
+    return;
+  }
 
   const jeu: Jeu = {
     titre: titre.value.trim(),
-    genre: genre.value.trim(),
+    genre: genreFinal,
     editeur: editeur.value.trim(),
     anneeSortie: Number(anneeSortie.value) || 0,
     categorie: categorie.value === "Multiplayer" ? "Multiplayer" : "Solo",
@@ -235,8 +421,13 @@ async function submit() {
     avis: Number(avis.value) || 0,
     pegi: Number(pegi.value) || 3,
     taille: Number(taille.value) || 0,
-    photo_couverture: photoCouverture.value.trim(),
-    photo_detail,
+    photo_couverture: photoCouverture.value,
+    photo_detail:
+      photoDetailList.value.length > 0
+        ? photoDetailList.value
+        : photoCouverture.value
+          ? [photoCouverture.value]
+          : [],
     enligne: enligne.value,
     enLocal: enLocal.value,
   };
@@ -259,5 +450,46 @@ async function submit() {
   color: #c62828;
   font-size: 0.9rem;
   margin: 8px 4px;
+}
+
+.upload-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0;
+  width: 100%;
+}
+
+.preview-cover {
+  width: 100%;
+  max-height: 200px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.details-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.detail-thumb {
+  position: relative;
+}
+
+.detail-thumb img {
+  width: 100%;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.detail-thumb ion-button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  margin: 0;
+  --padding-start: 6px;
+  --padding-end: 6px;
 }
 </style>
