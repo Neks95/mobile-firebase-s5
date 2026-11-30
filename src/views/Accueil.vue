@@ -194,6 +194,9 @@ const { user, logOut } = useAuth();
 
 const jeux = ref<Jeu[]>([]);
 const chargement = ref(true);
+const insertionEnCours = ref(false);
+const messageSeed = ref("");
+const erreurSeed = ref("");
 
 // Recherche
 const recherche = ref("");
@@ -460,6 +463,10 @@ ion-content {
 
 .section-title {
   margin: 18px 16px 6px;
+}
+
+.section-title {
+  margin: 0;
   color: #1c2434;
   font-size: 1.15rem;
   font-weight: 700;

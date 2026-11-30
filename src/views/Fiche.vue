@@ -21,10 +21,7 @@
       <template v-else-if="jeu">
         <!-- 1. Photo de couverture en gros plan en haut -->
         <div class="hero-cover">
-          <ion-img
-            :src="photoPrincipale"
-            :alt="`Couverture de ${jeu.titre}`"
-          />
+          <ion-img :src="photoPrincipale" :alt="`Couverture de ${jeu.titre}`" />
           <span class="pill-badge">{{ jeu.categorie }}</span>
         </div>
 
@@ -55,24 +52,27 @@
           <p class="platforms-line" v-if="jeu.plateforme?.length">
             <strong>Plateformes :</strong> {{ jeu.plateforme.join(" · ") }}
           </p>
+
+          <div class="rating-box">
+            <span class="rating-label">
+              {{ maNote > 0 ? `Votre note : ${maNote}/5` : "Noter ce jeu :" }}
+            </span>
+            <div class="stars-row">
+              <button v-for="etoile in 5" :key="etoile" type="button" class="star-btn" :disabled="envoiNote"
+                @click="attribuerNote(etoile)">
+                <ion-icon :icon="etoile <= maNote ? star : starOutline" />
+              </button>
+            </div>
+          </div>
         </section>
 
         <!-- 3. Carrousel horizontal défilant des autres photos (photo_detail) -->
         <section class="gallery-section" v-if="jeu.photo_detail?.length">
           <h2 class="gallery-title">Aperçus et captures</h2>
           <div class="carousel-track">
-            <button
-              v-for="(photo, index) in jeu.photo_detail"
-              :key="`${photo}-${index}`"
-              type="button"
-              class="carousel-slide"
-              :class="{ active: photoPrincipale === photo }"
-              @click="photoPrincipale = photo"
-            >
-              <ion-img
-                :src="photo"
-                :alt="`Capture ${index + 1} de ${jeu.titre}`"
-              />
+            <button v-for="(photo, index) in jeu.photo_detail" :key="`${photo}-${index}`" type="button"
+              class="carousel-slide" :class="{ active: photoPrincipale === photo }" @click="photoPrincipale = photo">
+              <ion-img :src="photo" :alt="`Capture ${index + 1} de ${jeu.titre}`" />
             </button>
           </div>
         </section>
@@ -96,8 +96,8 @@ import {
   IonImg,
   IonIcon,
 } from "@ionic/vue"
-import { star } from "ionicons/icons"
-import { getJeuById, type Jeu } from "@/jeux"
+import { star, starOutline } from "ionicons/icons"
+import { getJeuById, getNotesUser, noterJeu, type Jeu } from "@/jeux"
 
 const route = useRoute()
 
@@ -105,6 +105,8 @@ const jeu = ref<Jeu | undefined>(undefined)
 const chargement = ref(true)
 const erreur = ref("")
 const photoPrincipale = ref("")
+const maNote = ref(0)
+const envoiNote = ref(false)
 
 async function charger() {
   chargement.value = true
@@ -120,11 +122,26 @@ async function charger() {
     const data = await getJeuById(id)
     jeu.value = data
     photoPrincipale.value = data.photo_couverture
+    maNote.value = await getNotesUser(id)
   } catch (error) {
     erreur.value =
       error instanceof Error ? error.message : "Erreur lors du chargement du jeu."
   } finally {
     chargement.value = false
+  }
+}
+
+async function attribuerNote(note:number) {
+  if(!jeu.value?.id || envoiNote.value) return 
+  envoiNote.value = true;
+  try {
+    const newMoyenne = await noterJeu(jeu.value.id, note);
+    maNote.value = note;
+    jeu.value.avis = newMoyenne;
+  } catch (err) {
+    erreur.value = err instanceof Error ? err.message : "Erreur lors de l'envoi de la note.";
+  }finally{
+    envoiNote.value = false;
   }
 }
 
@@ -291,5 +308,41 @@ onMounted(charger)
 
 .carousel-slide ion-img::part(image) {
   object-fit: cover;
+}
+
+.rating-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #eef1f6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rating-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #30394b;
+}
+
+.stars-row {
+  display: flex;
+  gap: 6px;
+}
+
+.star-btn {
+  background: transparent;
+  border: none;
+  padding: 4px;
+  font-size: 1.5rem;
+  color: #f5a623;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+
+.star-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 </style>
