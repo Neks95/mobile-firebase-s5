@@ -9,11 +9,7 @@
             <div class="user-info">
               <span class="email">{{ user?.email }}</span>
             </div>
-            <ion-button
-              fill="clear"
-              color="danger"
-              @click="logOut()"
-            >
+            <ion-button fill="clear" color="danger" @click="logOut()">
               <ion-icon slot="icon-only" :icon="logOutOutline" />
             </ion-button>
           </div>
@@ -47,9 +43,17 @@
         <div class="filters-row">
           <ion-item>
             <ion-label position="stacked">Plateforme</ion-label>
-            <ion-select v-model="plateformeFiltre" interface="action-sheet" placeholder="Toutes">
+            <ion-select
+              v-model="plateformeFiltre"
+              interface="action-sheet"
+              placeholder="Toutes"
+            >
               <ion-select-option :value="''">Toutes</ion-select-option>
-              <ion-select-option v-for="p in plateformesDisponibles" :key="p" :value="p">
+              <ion-select-option
+                v-for="p in plateformesDisponibles"
+                :key="p"
+                :value="p"
+              >
                 {{ p }}
               </ion-select-option>
             </ion-select>
@@ -57,9 +61,17 @@
 
           <ion-item>
             <ion-label position="stacked">Genre</ion-label>
-            <ion-select v-model="genreFiltre" interface="action-sheet" placeholder="Tous">
+            <ion-select
+              v-model="genreFiltre"
+              interface="action-sheet"
+              placeholder="Tous"
+            >
               <ion-select-option :value="''">Tous</ion-select-option>
-              <ion-select-option v-for="g in genresDisponibles" :key="g" :value="g">
+              <ion-select-option
+                v-for="g in genresDisponibles"
+                :key="g"
+                :value="g"
+              >
                 {{ g }}
               </ion-select-option>
             </ion-select>
@@ -79,7 +91,7 @@
         <div class="filters-row checkboxes">
           <ion-item lines="none">
             <ion-checkbox v-model="gratuitUniquement" />
-            <ion-label>Gratuit uniquement</ion-label>
+            <ion-label>Gratuit</ion-label>
           </ion-item>
           <ion-item lines="none">
             <ion-checkbox v-model="enligneFiltre" />
@@ -102,7 +114,7 @@
       <ion-grid v-else>
         <ion-row>
           <ion-col
-            v-for="jeu in jeuxAffiche"
+            v-for="jeu in jeuxPagines"
             :key="jeu.id ?? jeu.titre"
             size="12"
             size-md="6"
@@ -119,6 +131,17 @@
           </ion-button>
         </div>
       </ion-grid>
+
+      <ion-infinite-scroll
+        threshold="100px"
+        :disabled="!hasMore"
+        @ionInfinite="loadMore($event)"
+      >
+        <ion-infinite-scroll-content
+          loading-spinner="crescent"
+          loading-text="Chargement..."
+        />
+      </ion-infinite-scroll>
     </ion-content>
 
     <ion-fab vertical="bottom" horizontal="end" slot="fixed">
@@ -130,7 +153,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import {
   IonButton,
@@ -143,6 +166,8 @@ import {
   IonGrid,
   IonHeader,
   IonIcon,
+  IonInfiniteScroll,
+  IonInfiniteScrollContent,
   IonItem,
   IonLabel,
   IonPage,
@@ -155,7 +180,8 @@ import {
   IonSpinner,
   IonTitle,
   IonToolbar,
-  onIonViewWillEnter
+  onIonViewWillEnter,
+  type InfiniteScrollCustomEvent,
 } from "@ionic/vue";
 import { add, logOutOutline } from "ionicons/icons";
 import { useAuth } from "@/composable/useAuth";
@@ -182,6 +208,10 @@ const enLocalFiltre = ref(false);
 
 // Tri
 const tri = ref("avis");
+
+// Pagination
+const taillePage = 9;
+const nombreVisible = ref(taillePage);
 
 const init = computed(
   () => user.value?.email?.charAt(0).toUpperCase() ?? "?"
@@ -223,7 +253,8 @@ const jeuxAffiche = computed(() => {
     // Filtre plateforme (string[])
     if (
       plateformeFiltre.value &&
-      (!Array.isArray(jeu.plateforme) || !jeu.plateforme.includes(plateformeFiltre.value))
+      (!Array.isArray(jeu.plateforme) ||
+        !jeu.plateforme.includes(plateformeFiltre.value))
     ) {
       return false;
     }
@@ -277,6 +308,35 @@ const jeuxAffiche = computed(() => {
   return trie;
 });
 
+const jeuxPagines = computed(() =>
+  jeuxAffiche.value.slice(0, nombreVisible.value)
+);
+
+const hasMore = computed(
+  () => nombreVisible.value < jeuxAffiche.value.length
+);
+
+function loadMore(event: InfiniteScrollCustomEvent) {
+  nombreVisible.value += taillePage;
+  event.target.complete();
+}
+
+watch(
+  [
+    recherche,
+    plateformeFiltre,
+    genreFiltre,
+    categorieFiltre,
+    gratuitUniquement,
+    enligneFiltre,
+    enLocalFiltre,
+    tri,
+  ],
+  () => {
+    nombreVisible.value = taillePage;
+  }
+);
+
 function reinitialiserFiltres() {
   recherche.value = "";
   plateformeFiltre.value = "";
@@ -290,6 +350,7 @@ function reinitialiserFiltres() {
 
 async function charger() {
   chargement.value = true;
+  nombreVisible.value = taillePage;
   try {
     const data = await getJeux();
     jeux.value = Array.isArray(data) ? data : [];
@@ -301,8 +362,7 @@ async function charger() {
   }
 }
 
-onIonViewWillEnter
-(() => {
+onIonViewWillEnter(() => {
   charger();
 });
 
