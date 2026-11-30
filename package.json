@@ -24,6 +24,8 @@
     "@capacitor/haptics": "8.0.2",
     "@capacitor/keyboard": "8.0.6",
     "@capacitor/status-bar": "8.0.4",
+    "@cloudinary/url-gen": "^1.22.1",
+    "@cloudinary/vue": "^1.13.4",
     "@ionic/vue": "^9.0.0",
     "@ionic/vue-router": "^9.0.0",
     "firebase": "^13.4.0",

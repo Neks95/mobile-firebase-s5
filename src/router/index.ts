@@ -1,13 +1,13 @@
 import { createRouter, createWebHistory } from '@ionic/vue-router';
 import type { RouteRecordRaw } from 'vue-router';
 
-import { authReady } from '@/composable/useAuth';
 import { auth } from '@/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
 
 import Login from '../views/Login.vue';
-import Accueil from "@/views/Accueil.vue";
-import {onAuthStateChanged} from "firebase/auth";
+import Accueil from '@/views/Accueil.vue';
 import Fiche from '@/views/Fiche.vue';
+import AjouterJeu from '@/views/AjouterJeu.vue';
 
 const routes: RouteRecordRaw[] = [
   {
@@ -18,20 +18,26 @@ const routes: RouteRecordRaw[] = [
     path: '/home',
     name: 'Home',
     component: Login,
-    meta: { requiresAuth: true, roles: ['user', 'admin'] }
+    meta: { requiresAuth: false, roles: ['user', 'admin'] },
   },
   {
-    path : '/accueil',
-    name : 'Accueil' ,
+    path: '/accueil',
+    name: 'Accueil',
     component: Accueil,
-    meta: { requiresAuth: true, roles: ['user', 'admin'] }
+    meta: { requiresAuth: true, roles: ['user', 'admin'] },
   },
   {
     path: '/jeux/:id',
     name: 'Fiche',
     component: Fiche,
-    meta: { requiresAuth: true, roles: ['user', 'admin'] }
-  }
+    meta: { requiresAuth: true, roles: ['user', 'admin'] },
+  },
+  {
+    path: '/ajouter',
+    name: 'AjouterJeu',
+    component: AjouterJeu,
+    meta: { requiresAuth: false, roles: ['user', 'admin'] },
+  },
 ];
 
 const router = createRouter({
@@ -50,9 +56,9 @@ router.beforeEach(async (to) => {
   await authPrete;
   const estConnecte = !!auth.currentUser;
 
-  if (to.path !== '/home' && !estConnecte) {
+  if (to.meta.requiresAuth === true && !estConnecte) {
     return '/home';
   }
-})
+});
 
 export default router;

@@ -1,7 +1,8 @@
 import { collection, addDoc, getDocs, getDoc, doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "./firebase"; // Votre instance Firestore
 
-// 1. Définissez la structure de votre jeu
+const CLOUD_NAME = "p14xlmbv";
+
 export interface Jeu {
   id?: string;
   titre: string;
@@ -22,6 +23,16 @@ export interface Jeu {
   enLocal: boolean;
 }
 
+// Transforme un chemin local ("/photos/zeldabow.jpg") en URL Cloudinary finale
+function toCloudinaryUrl(localPath: string): string {
+  if (localPath.startsWith("http://") || localPath.startsWith("https://")) {
+    return localPath;
+  }
+  const fileName = localPath.split("/").pop() || localPath;
+  const publicId = fileName.replace(/\.[^/.]+$/, "");
+  return `https://res.cloudinary.com/${CLOUD_NAME}/image/upload/f_auto,q_auto,w_500/${publicId}`;
+}
+
 const jeuxDeTest: Jeu[] = [
   {
     titre: "The Legend of Zelda: Breath of the Wild",
@@ -36,8 +47,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.9,
     pegi: 12,
     taille: 14.4,
-    photo_couverture: "photo/zelda_cover.jpg",
-    photo_detail: ["photo/zelda_1.jpg", "photo/zelda_2.jpg"],
+    photo_couverture: "/photos/zeldabow.jpg",
+    photo_detail: ["/photos/zeldabow.jpg"],
     enligne: false,
     enLocal: false,
   },
@@ -54,8 +65,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.8,
     pegi: 18,
     taille: 50,
-    photo_couverture: "photo/witcher3_cover.jpg",
-    photo_detail: ["photo/witcher3_1.jpg", "photo/witcher3_2.jpg"],
+    photo_couverture: "/photos/thewitcher.jpg",
+    photo_detail: ["/photos/thewitcher.jpg"],
     enligne: false,
     enLocal: false,
   },
@@ -72,8 +83,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 3.9,
     pegi: 3,
     taille: 100,
-    photo_couverture: "photo/fifa24_cover.jpg",
-    photo_detail: ["photo/fifa24_1.jpg", "photo/fifa24_2.jpg"],
+    photo_couverture: "/photos/fc24.jpg",
+    photo_detail: ["/photos/fc24.jpg"],
     enligne: true,
     enLocal: true,
   },
@@ -90,8 +101,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.7,
     pegi: 7,
     taille: 1,
-    photo_couverture: "photo/minecraft_cover.jpg",
-    photo_detail: ["photo/minecraft_1.jpg", "photo/minecraft_2.jpg"],
+    photo_couverture: "/photos/minecraft.jpg",
+    photo_detail: ["/photos/minecraft.jpg"],
     enligne: true,
     enLocal: true,
   },
@@ -108,8 +119,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.8,
     pegi: 16,
     taille: 60,
-    photo_couverture: "photo/eldenring_cover.jpg",
-    photo_detail: ["photo/eldenring_1.jpg", "photo/eldenring_2.jpg"],
+    photo_couverture: "/photos/eldenring.jpg",
+    photo_detail: ["/photos/eldenring.jpg"],
     enligne: true,
     enLocal: false,
   },
@@ -126,8 +137,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.8,
     pegi: 3,
     taille: 7,
-    photo_couverture: "photo/mk8_cover.jpg",
-    photo_detail: ["photo/mk8_1.jpg", "photo/mk8_2.jpg"],
+    photo_couverture: "/photos/mariodeluxe8.jpg",
+    photo_detail: ["/photos/mariodeluxe8.jpg"],
     enligne: true,
     enLocal: true,
   },
@@ -144,8 +155,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.8,
     pegi: 18,
     taille: 120,
-    photo_couverture: "photo/rdr2_cover.jpg",
-    photo_detail: ["photo/rdr2_1.jpg", "photo/rdr2_2.jpg"],
+    photo_couverture: "/photos/red.jpg",
+    photo_detail: ["/photos/red.jpg"],
     enligne: true,
     enLocal: false,
   },
@@ -162,8 +173,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.8,
     pegi: 12,
     taille: 15,
-    photo_couverture: "photo/hades_cover.jpg",
-    photo_detail: ["photo/hades_1.jpg", "photo/hades_2.jpg"],
+    photo_couverture: "/photos/hades.jpg",
+    photo_detail: ["/photos/hades.jpg"],
     enligne: false,
     enLocal: false,
   },
@@ -180,8 +191,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.1,
     pegi: 12,
     taille: 30,
-    photo_couverture: "photo/fortnite_cover.jpg",
-    photo_detail: ["photo/fortnite_1.jpg", "photo/fortnite_2.jpg"],
+    photo_couverture: "/photos/fortnite.jpg",
+    photo_detail: ["/photos/fortnite.jpg"],
     enligne: true,
     enLocal: false,
   },
@@ -198,8 +209,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.8,
     pegi: 18,
     taille: 90,
-    photo_couverture: "photo/gow_cover.jpg",
-    photo_detail: ["photo/gow_1.jpg", "photo/gow_2.jpg"],
+    photo_couverture: "/photos/gowr.jpg",
+    photo_detail: ["/photos/gowr.jpg"],
     enligne: false,
     enLocal: false,
   },
@@ -216,8 +227,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.9,
     pegi: 12,
     taille: 0.5,
-    photo_couverture: "photo/stardew_cover.jpg",
-    photo_detail: ["photo/stardew_1.jpg", "photo/stardew_2.jpg"],
+    photo_couverture: "/photos/stardew.jpg",
+    photo_detail: ["/photos/stardew.jpg"],
     enligne: true,
     enLocal: true,
   },
@@ -234,8 +245,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.3,
     pegi: 18,
     taille: 85,
-    photo_couverture: "photo/cs2_cover.jpg",
-    photo_detail: ["photo/cs2_1.jpg", "photo/cs2_2.jpg"],
+    photo_couverture: "/photos/counterstrike.jpg",
+    photo_detail: ["/photos/counterstrike.jpg"],
     enligne: true,
     enLocal: false,
   },
@@ -252,8 +263,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.9,
     pegi: 7,
     taille: 5.7,
-    photo_couverture: "photo/odyssey_cover.jpg",
-    photo_detail: ["photo/odyssey_1.jpg", "photo/odyssey_2.jpg"],
+    photo_couverture: "/photos/mario.jpg",
+    photo_detail: ["/photos/mario.jpg"],
     enligne: false,
     enLocal: true,
   },
@@ -270,8 +281,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.2,
     pegi: 18,
     taille: 70,
-    photo_couverture: "photo/cyberpunk_cover.jpg",
-    photo_detail: ["photo/cyberpunk_1.jpg", "photo/cyberpunk_2.jpg"],
+    photo_couverture: "/photos/cyberpunk.jpg",
+    photo_detail: ["/photos/cyberpunk.jpg"],
     enligne: false,
     enLocal: false,
   },
@@ -288,8 +299,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.5,
     pegi: 3,
     taille: 20,
-    photo_couverture: "photo/rocketleague_cover.jpg",
-    photo_detail: ["photo/rocketleague_1.jpg", "photo/rocketleague_2.jpg"],
+    photo_couverture: "/photos/rocket.jpg",
+    photo_detail: ["/photos/rocket.jpg"],
     enligne: true,
     enLocal: true,
   },
@@ -306,8 +317,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.8,
     pegi: 7,
     taille: 1.2,
-    photo_couverture: "photo/celeste_cover.jpg",
-    photo_detail: ["photo/celeste_1.jpg", "photo/celeste_2.jpg"],
+    photo_couverture: "/photos/celeste.jpg",
+    photo_detail: ["/photos/celeste.jpg"],
     enligne: false,
     enLocal: false,
   },
@@ -324,8 +335,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.7,
     pegi: 18,
     taille: 60,
-    photo_couverture: "photo/re4_cover.jpg",
-    photo_detail: ["photo/re4_1.jpg", "photo/re4_2.jpg"],
+    photo_couverture: "/photos/revil.jpg",
+    photo_detail: ["/photos/revil.jpg"],
     enligne: false,
     enLocal: false,
   },
@@ -342,8 +353,8 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.0,
     pegi: 7,
     taille: 0.25,
-    photo_couverture: "photo/amongus_cover.jpg",
-    photo_detail: ["photo/amongus_1.jpg", "photo/amongus_2.jpg"],
+    photo_couverture: "/photos/among.jpg",
+    photo_detail: ["/photos/among.jpg"],
     enligne: true,
     enLocal: true,
   },
@@ -360,38 +371,32 @@ const jeuxDeTest: Jeu[] = [
     sommeNotes: 4.6,
     pegi: 12,
     taille: 60,
-    photo_couverture: "photo/sf6_cover.jpg",
-    photo_detail: ["photo/sf6_1.jpg", "photo/sf6_2.jpg"],
+    photo_couverture: "/photos/stf.jpg",
+    photo_detail: ["/photos/stf.jpg"],
     enligne: true,
     enLocal: true,
   },
 ];
 
-// 2. Créez une fonction réutilisable pour ajouter un jeu
-async function ajouterUnJeu(donneesJeu: Jeu) {
-  try {
-    // Firestore crée la collection "jeux" et le document automatiquement
-    const docRef = await addDoc(collection(db, "jeux"), donneesJeu);
-    console.log("Jeu ajouté avec succès ! ID :", docRef.id);
-  } catch (error) {
-    console.error("Erreur lors de l'ajout :", error);
-  }
+export async function ajouterUnJeu(donneesJeu: Jeu): Promise<string> {
+  const jeuFormate: Jeu = {
+    ...donneesJeu,
+    photo_couverture: toCloudinaryUrl(donneesJeu.photo_couverture),
+    photo_detail: donneesJeu.photo_detail.map(toCloudinaryUrl),
+  };
+
+  const docRef = await addDoc(collection(db, "jeux"), jeuFormate);
+  console.log("Jeu ajouté avec succès ! ID :", docRef.id);
+  return docRef.id;
 }
 
-export async function getJeux(): Promise<Jeu[] | undefined> {
-  try {
-    const jeuxCollection = collection(db, "jeux");
-    const querySnapshot = await getDocs(jeuxCollection);
-    return querySnapshot.docs.map((document) => {
-      const donnees = document.data() as Jeu;
-      return {
-        ...donnees,
-        id: document.id,
-      };
-    });
-  } catch (e) {
-
-  }
+export async function getJeux(): Promise<Jeu[]> {
+  const jeuxCollection = collection(db, "jeux");
+  const querySnapshot = await getDocs(jeuxCollection);
+  return querySnapshot.docs.map((document) => ({
+    ...(document.data() as Jeu),
+    id: document.id,
+  }));
 }
 
 export async function getJeuById(id: string): Promise<Jeu> {
@@ -407,12 +412,13 @@ export async function getJeuById(id: string): Promise<Jeu> {
   }
 
   return {
+    ...(docSnap.data() as Jeu),
     id: docSnap.id,
     ...(docSnap.data() as Omit<Jeu, "id">),
   };
 }
 
-export async function insererTousLesJeux() {
+export async function insererTousLesJeux(): Promise<void> {
   for (const jeu of jeuxDeTest) {
     await ajouterUnJeu(jeu);
   }
