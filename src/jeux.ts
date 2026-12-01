@@ -473,7 +473,7 @@ export async function noterJeu(jeuId:string, nouvelleNote:number):Promise<number
       updatedAt: serverTimestamp(),
     })
 
-    tx.set(jeuRef,{
+    tx.update(jeuRef,{
       nbAvis: newNb,
       sommeNotes: newSomme,
       avis: newMoyenne,
