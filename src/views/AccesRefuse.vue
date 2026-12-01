@@ -5,7 +5,7 @@
 
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
     import {
   IonPage,
 } from "@ionic/vue";

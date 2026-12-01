@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "44289710364",
+    "project_id": "mobile-firebase-s5",
+    "storage_bucket": "mobile-firebase-s5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:44289710364:android:618ee4f7df084141e302d9",
+        "android_client_info": {
+          "package_name": "io.ionic.starter"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "44289710364-s9qs9t1o3lmlt2s9rccisql353oso0ke.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBYxnh7qvi-xKb-zuc3DC57gG6ibgoYfIg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "44289710364-s9qs9t1o3lmlt2s9rccisql353oso0ke.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
