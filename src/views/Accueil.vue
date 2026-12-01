@@ -509,5 +509,18 @@ ion-content {
   .filters-row {
     grid-template-columns: 1fr;
   }
+
+  .notif-btn {
+    position: relative;
+    overflow: visible;
+  }
+
+  .notif-badge {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    font-size: 0.7rem;
+    border-radius: 999px;
+  }
 }
 </style>
