@@ -12,12 +12,33 @@
             <ion-button fill="clear" color="danger" @click="logOut()">
               <ion-icon slot="icon-only" :icon="logOutOutline" />
             </ion-button>
-              <ion-button fill="clear" color="primary" @click="allerAjouter()">
+            <ion-button fill="clear" color="primary" @click="allerAjouter()">
               <ion-icon slot="icon-only" :icon="add" />
             </ion-button>
-            
           </div>
-          {{ isAdmin }}
+          <ion-button v-if="!isAdmin" id="notif-bell-btn" fill="clear" class="notif-btn" @click="popoverOuvert = true">
+            <ion-icon slot="icon-only" :icon="notificationsOutline" />
+            <ion-badge v-if="nombreNouveauxJeux > 0" color="danger" class="notif-badge">
+              {{ nombreNouveauxJeux > 99 ? "99+" : nombreNouveauxJeux }}
+            </ion-badge>
+          </ion-button>
+
+          <ion-popover trigger="notif-bell-btn" :is-open="popoverOuvert" @didDismiss="fermerPopover">
+            <ion-content class="ion-padding">
+              <h3 class="notif-title">Nouveaux jeux ({{ nombreNouveauxJeux }})</h3>
+              <p v-if="!nouveauxJeux.length" class="notif-empty">
+                Aucun nouveau jeu pour le moment.
+              </p>
+              <ion-list v-else lines="full">
+                <ion-item v-for="item in nouveauxJeux" :key="item.id" button @click="ouvrirJeu(item.id)">
+                  <ion-label>
+                    <strong>{{ item.titre }}</strong>
+                    <p v-if="item.genre">{{ item.genre }}</p>
+                  </ion-label>
+                </ion-item>
+              </ion-list>
+            </ion-content>
+          </ion-popover>
         </ion-buttons>
       </ion-toolbar>
     </ion-header>
@@ -114,7 +135,7 @@
         <ion-infinite-scroll-content loading-spinner="crescent" loading-text="Chargement..." />
       </ion-infinite-scroll>
 
-    
+
     </ion-content>
   </ion-page>
 </template>
@@ -150,11 +171,12 @@ import {
   onIonViewWillEnter,
   type InfiniteScrollCustomEvent,
 } from "@ionic/vue";
-import { add, logOutOutline } from "ionicons/icons";
+import { add, logOutOutline, notificationsOutline } from "ionicons/icons";
 import { useAuth } from "@/composable/useAuth";
 import { getJeux, type Jeu } from "@/jeux";
 import { extrairePrix } from "@/util";
 import JeuxCard from "@/views/JeuxCard.vue";
+import { useNewGameNotification } from "@/composable/Notification";
 
 const router = useRouter();
 const { user, logOut, isAdmin } = useAuth();
@@ -285,6 +307,21 @@ const jeuxPagines = computed(() =>
 const hasMore = computed(
   () => nombreVisible.value < jeuxAffiche.value.length
 );
+const { nouveauxJeux, nombreNouveauxJeux, marquerCommeLus } =
+  useNewGameNotification();
+
+const popoverOuvert = ref(false);
+
+function fermerPopover() {
+  popoverOuvert.value = false;
+  marquerCommeLus();
+}
+
+function ouvrirJeu(id: string) {
+  popoverOuvert.value = false;
+  marquerCommeLus();
+  router.push(`/fiche/${id}`);
+}
 
 function loadMore(event: InfiniteScrollCustomEvent) {
   nombreVisible.value += taillePage;
