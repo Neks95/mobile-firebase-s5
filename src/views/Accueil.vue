@@ -320,7 +320,7 @@ function fermerPopover() {
 function ouvrirJeu(id: string) {
   popoverOuvert.value = false;
   marquerCommeLus();
-  router.push(`/fiche/${id}`);
+  router.push({ name: "Fiche", params: { id } });
 }
 
 function loadMore(event: InfiniteScrollCustomEvent) {

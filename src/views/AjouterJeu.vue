@@ -258,6 +258,7 @@ import {
   IonToolbar,
 } from "@ionic/vue";
 import { ajouterUnJeu, getJeux, type Jeu } from "@/jeux";
+import { envoyerNotificationNouveauJeu } from "@/services/fcmSender";
 
 const CLOUD_NAME = "p14xlmbv";
 const UPLOAD_PRESET = "jeux_mobile_unsigned";
@@ -436,7 +437,18 @@ async function submit() {
 
   envoi.value = true;
   try {
-    await ajouterUnJeu(jeu);
+    const jeuId = await ajouterUnJeu(jeu);
+    try {
+      const resultat = await envoyerNotificationNouveauJeu(jeuId, jeu.titre);
+      if (resultat.echecs > 0) {
+        console.warn("Certaines notifications n'ont pas pu être envoyées.");
+      }
+    } catch (notificationError) {
+      console.error(
+        "Le jeu est ajouté, mais l'envoi des notifications a échoué :",
+        notificationError
+      );
+    }
     router.replace("/accueil");
   } catch (e) {
     erreur.value =

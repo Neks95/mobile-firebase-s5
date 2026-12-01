@@ -4,6 +4,10 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/firebase";
 import router from "@/router";
 import { getUserRole, type UserRole } from "@/services/userService";
+import {
+  arreterEnregistrementTokenFcm,
+  enregistrerTokenFcm,
+} from "@/services/fcmService";
 
 const user = ref<User | null>(null);
 const ready = ref(false);
@@ -30,6 +34,7 @@ onAuthStateChanged(auth, (currentUser) => {
 
   if (!currentUser) {
     role.value = null;
+    void arreterEnregistrementTokenFcm();
     if (!ready.value) {
       ready.value = true;
       resolveAuthReady();
@@ -42,6 +47,11 @@ onAuthStateChanged(auth, (currentUser) => {
     userDocRef,
     (snap) => {
       role.value = snap.exists() ? normaliserRole(snap.data()?.role) : "user";
+      if (snap.exists()) {
+        void enregistrerTokenFcm(currentUser.uid);
+      } else {
+        void arreterEnregistrementTokenFcm();
+      }
       if (!ready.value) {
         ready.value = true;
         resolveAuthReady();
@@ -49,6 +59,7 @@ onAuthStateChanged(auth, (currentUser) => {
     },
     async () => {
       role.value = await getUserRole(currentUser.uid);
+      void enregistrerTokenFcm(currentUser.uid);
       if (!ready.value) {
         ready.value = true;
         resolveAuthReady();
