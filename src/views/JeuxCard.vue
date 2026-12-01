@@ -1,5 +1,4 @@
 <template>
-
   <ion-card class="game-card" button :router-link="`/jeux/${jeux.id}`">
     <div class="cover">
       <ion-img
@@ -7,6 +6,18 @@
         :alt="`Couverture de ${jeux.titre}`"
       />
       <span class="category-badge">{{ jeux.categorie }}</span>
+      <ion-button
+        class="fav-btn"
+        fill="clear"
+        type="button"
+        :color="estFavori(jeux.id) ? 'danger' : 'light'"
+        @click.stop.prevent="basculer(jeux.id)"
+      >
+        <ion-icon
+          slot="icon-only"
+          :icon="estFavori(jeux.id) ? heart : heartOutline"
+        />
+      </ion-button>
     </div>
 
     <ion-card-header>
@@ -34,8 +45,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
 import {
+  IonButton,
   IonCard,
   IonCardHeader,
   IonCardTitle,
@@ -44,14 +55,19 @@ import {
   IonIcon,
 } from "@ionic/vue";
 
-import { star } from "ionicons/icons";
+import { heart, heartOutline, star } from "ionicons/icons";
 import type { Jeu } from "@/jeux";
+import { useFavoris } from "@/composable/useFavoris";
 
-const props = defineProps<{
+defineProps<{
   jeux: Jeu;
 }>();
 
+const { estFavori, basculerFavori } = useFavoris();
 
+function basculer(id: string | undefined) {
+  void basculerFavori(id);
+}
 </script>
 
 <style scoped>
@@ -98,6 +114,25 @@ const props = defineProps<{
   font-size: 0.72rem;
   font-weight: 600;
   backdrop-filter: blur(6px);
+}
+
+.fav-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  margin: 0;
+  width: 34px;
+  height: 34px;
+  --padding-start: 0;
+  --padding-end: 0;
+  --background: rgba(255, 255, 255, 0.9);
+  --color: #141b2b;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.fav-btn ion-icon {
+  font-size: 1.15rem;
 }
 
 ion-card-header {

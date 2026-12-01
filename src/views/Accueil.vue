@@ -4,23 +4,18 @@
       <ion-toolbar>
         <ion-title class="app-title">Jeux</ion-title>
         <ion-buttons slot="end">
-          <div class="user-box">
-            <div class="user-avatar">{{ init }}</div>
-            <div class="user-info">
-              <span class="email">{{ user?.email }}</span>
-            </div>
-            <ion-button fill="clear" color="danger" @click="logOut()">
-              <ion-icon slot="icon-only" :icon="logOutOutline" />
-            </ion-button>
-            <ion-button fill="clear" color="primary" @click="allerAjouter()">
-              <ion-icon slot="icon-only" :icon="add" />
-            </ion-button>
-          </div>
-          <ion-button v-if="!isAdmin" id="notif-bell-btn" fill="clear" class="notif-btn" @click="popoverOuvert = true">
+          <div class="user-avatar" :title="user?.email ?? ''">{{ init }}</div>
+          <ion-button id="notif-bell-btn" fill="clear" class="notif-btn" @click="popoverOuvert = true">
             <ion-icon slot="icon-only" :icon="notificationsOutline" />
             <ion-badge v-if="nombreNouveauxJeux > 0" color="danger" class="notif-badge">
               {{ nombreNouveauxJeux > 99 ? "99+" : nombreNouveauxJeux }}
             </ion-badge>
+          </ion-button>
+          <ion-button v-if="isAdmin" fill="clear" @click="allerAjouter()" title="Ajouter un jeu">
+            <ion-icon slot="icon-only" :icon="add" />
+          </ion-button>
+          <ion-button fill="clear" color="danger" @click="logOut()" title="Se déconnecter">
+            <ion-icon slot="icon-only" :icon="logOutOutline" />
           </ion-button>
 
           <ion-popover trigger="notif-bell-btn" :is-open="popoverOuvert" @didDismiss="fermerPopover">
@@ -44,76 +39,113 @@
     </ion-header>
 
     <ion-content>
-      <!-- Barre de recherche -->
-      <ion-searchbar v-model="recherche" placeholder="Rechercher par titre ou éditeur" animated class="searchbar" />
-
-      <!-- Filtres -->
-      <div class="filters">
-        <ion-segment v-model="categorieFiltre">
-          <ion-segment-button value="all">
-            <ion-label>Tous</ion-label>
+      <!-- Sélecteur de vue : Catalogue / Favoris -->
+      <div class="segment-wrap">
+        <ion-segment v-model="vueActive">
+          <ion-segment-button value="catalogue">
+            <ion-label>Catalogue</ion-label>
           </ion-segment-button>
-          <ion-segment-button value="Solo">
-            <ion-label>Solo</ion-label>
-          </ion-segment-button>
-          <ion-segment-button value="Multiplayer">
-            <ion-label>Multi</ion-label>
+          <ion-segment-button value="favoris">
+            <ion-label>Favoris</ion-label>
           </ion-segment-button>
         </ion-segment>
-
-        <div class="filters-row">
-          <ion-item>
-            <ion-label position="stacked">Plateforme</ion-label>
-            <ion-select v-model="plateformeFiltre" interface="action-sheet" placeholder="Toutes">
-              <ion-select-option :value="''">Toutes</ion-select-option>
-              <ion-select-option v-for="p in plateformesDisponibles" :key="p" :value="p">
-                {{ p }}
-              </ion-select-option>
-            </ion-select>
-          </ion-item>
-
-          <ion-item>
-            <ion-label position="stacked">Genre</ion-label>
-            <ion-select v-model="genreFiltre" interface="action-sheet" placeholder="Tous">
-              <ion-select-option :value="''">Tous</ion-select-option>
-              <ion-select-option v-for="g in genresDisponibles" :key="g" :value="g">
-                {{ g }}
-              </ion-select-option>
-            </ion-select>
-          </ion-item>
-
-          <ion-item>
-            <ion-label position="stacked">Tri</ion-label>
-            <ion-select v-model="tri" interface="action-sheet">
-              <ion-select-option value="avis">Avis (mieux notés)</ion-select-option>
-              <ion-select-option value="prix-asc">Prix croissant</ion-select-option>
-              <ion-select-option value="prix-desc">Prix décroissant</ion-select-option>
-              <ion-select-option value="annee">Année (plus récents)</ion-select-option>
-            </ion-select>
-          </ion-item>
-        </div>
-
-        <div class="filters-row checkboxes">
-          <ion-item lines="none">
-            <ion-checkbox v-model="gratuitUniquement" />
-            <ion-label>Gratuit</ion-label>
-          </ion-item>
-          <ion-item lines="none">
-            <ion-checkbox v-model="enligneFiltre" />
-            <ion-label>En ligne</ion-label>
-          </ion-item>
-          <ion-item lines="none">
-            <ion-checkbox v-model="enLocalFiltre" />
-            <ion-label>Multijoueur local</ion-label>
-          </ion-item>
-        </div>
       </div>
 
-      <h2 class="section-title">Catalogue de jeux du moment</h2>
+      <template v-if="vueActive === 'catalogue'">
+        <!-- Barre de recherche -->
+        <ion-searchbar v-model="recherche" placeholder="Rechercher par titre ou éditeur" animated class="searchbar" />
+
+        <!-- Bannière "Jeu du moment" -->
+        <div v-if="meilleurJeu" class="featured-banner" @click="ouvrirJeu(meilleurJeu.id)">
+          <ion-img :src="meilleurJeu.photo_couverture" :alt="`Couverture de ${meilleurJeu.titre}`" />
+          <div class="featured-info">
+            <span class="featured-label">Jeu du moment</span>
+            <strong class="featured-title">{{ meilleurJeu.titre }}</strong>
+            <span class="featured-rating">
+              <ion-icon :icon="star" />
+              {{ meilleurJeu.avis }} / 5
+            </span>
+          </div>
+        </div>
+
+        <!-- Filtres -->
+        <div class="filters">
+          <ion-segment v-model="categorieFiltre">
+            <ion-segment-button value="all">
+              <ion-label>Tous</ion-label>
+            </ion-segment-button>
+            <ion-segment-button value="Solo">
+              <ion-label>Solo</ion-label>
+            </ion-segment-button>
+            <ion-segment-button value="Multiplayer">
+              <ion-label>Multi</ion-label>
+            </ion-segment-button>
+          </ion-segment>
+
+          <div class="filters-row">
+            <ion-item>
+              <ion-label position="stacked">Plateforme</ion-label>
+              <ion-select v-model="plateformeFiltre" interface="action-sheet" placeholder="Toutes">
+                <ion-select-option :value="''">Toutes</ion-select-option>
+                <ion-select-option v-for="p in plateformesDisponibles" :key="p" :value="p">
+                  {{ p }}
+                </ion-select-option>
+              </ion-select>
+            </ion-item>
+
+            <ion-item>
+              <ion-label position="stacked">Genre</ion-label>
+              <ion-select v-model="genreFiltre" interface="action-sheet" placeholder="Tous">
+                <ion-select-option :value="''">Tous</ion-select-option>
+                <ion-select-option v-for="g in genresDisponibles" :key="g" :value="g">
+                  {{ g }}
+                </ion-select-option>
+              </ion-select>
+            </ion-item>
+
+            <ion-item>
+              <ion-label position="stacked">Tri</ion-label>
+              <ion-select v-model="tri" interface="action-sheet">
+                <ion-select-option value="avis">Avis (mieux notés)</ion-select-option>
+                <ion-select-option value="prix-asc">Prix croissant</ion-select-option>
+                <ion-select-option value="prix-desc">Prix décroissant</ion-select-option>
+                <ion-select-option value="annee">Année (plus récents)</ion-select-option>
+              </ion-select>
+            </ion-item>
+          </div>
+
+          <div class="filters-row checkboxes">
+            <ion-item lines="none">
+              <ion-checkbox v-model="gratuitUniquement" />
+              <ion-label>Gratuit</ion-label>
+            </ion-item>
+            <ion-item lines="none">
+              <ion-checkbox v-model="enligneFiltre" />
+              <ion-label>En ligne</ion-label>
+            </ion-item>
+            <ion-item lines="none">
+              <ion-checkbox v-model="enLocalFiltre" />
+              <ion-label>Multijoueur local</ion-label>
+            </ion-item>
+          </div>
+        </div>
+
+        <h2 class="section-title">Catalogue de jeux du moment</h2>
+      </template>
+
+      <template v-else>
+        <h2 class="section-title">Mes favoris</h2>
+      </template>
+
       <p class="count">{{ jeuxAffiche.length }} jeu(x)</p>
 
-      <div v-if="chargement" class="spinner-container">
-        <ion-spinner name="crescent"></ion-spinner>
+      <!-- Skeleton loading -->
+      <div v-if="chargement" class="skeleton-grid">
+        <div v-for="i in 6" :key="i" class="skeleton-card">
+          <ion-skeleton-text :animated="true" class="skeleton-cover" />
+          <ion-skeleton-text :animated="true" class="skeleton-line w-70" />
+          <ion-skeleton-text :animated="true" class="skeleton-line w-40" />
+        </div>
       </div>
 
       <ion-grid v-else>
@@ -124,8 +156,14 @@
         </ion-row>
 
         <div v-if="!jeuxAffiche.length" class="empty">
-          <p>Aucun jeu ne correspond à vos critères.</p>
-          <ion-button fill="outline" size="small" @click="reinitialiserFiltres">
+          <ion-icon :icon="vueActive === 'favoris' ? heartOutline : searchOutline" class="empty-icon" />
+          <p>{{ messageVide }}</p>
+          <ion-button
+            v-if="vueActive === 'catalogue'"
+            fill="outline"
+            size="small"
+            @click="reinitialiserFiltres"
+          >
             Réinitialiser les filtres
           </ion-button>
         </div>
@@ -134,8 +172,6 @@
       <ion-infinite-scroll threshold="100px" :disabled="!hasMore" @ionInfinite="loadMore($event)">
         <ion-infinite-scroll-content loading-spinner="crescent" loading-text="Chargement..." />
       </ion-infinite-scroll>
-
-
     </ion-content>
   </ion-page>
 </template>
@@ -144,48 +180,58 @@
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import {
+  IonBadge,
   IonButton,
   IonButtons,
   IonCheckbox,
   IonCol,
   IonContent,
-  IonFab,
-  IonFabButton,
   IonGrid,
   IonHeader,
   IonIcon,
+  IonImg,
   IonInfiniteScroll,
   IonInfiniteScrollContent,
   IonItem,
   IonLabel,
+  IonList,
   IonPage,
+  IonPopover,
   IonRow,
   IonSearchbar,
   IonSegment,
   IonSegmentButton,
   IonSelect,
   IonSelectOption,
-  IonSpinner,
+  IonSkeletonText,
   IonTitle,
   IonToolbar,
   onIonViewWillEnter,
   type InfiniteScrollCustomEvent,
 } from "@ionic/vue";
-import { add, logOutOutline, notificationsOutline } from "ionicons/icons";
+import {
+  add,
+  heartOutline,
+  logOutOutline,
+  notificationsOutline,
+  searchOutline,
+  star,
+} from "ionicons/icons";
 import { useAuth } from "@/composable/useAuth";
 import { getJeux, type Jeu } from "@/jeux";
 import { extrairePrix } from "@/util";
 import JeuxCard from "@/views/JeuxCard.vue";
 import { useNewGameNotification } from "@/composable/Notification";
+import { useFavoris } from "@/composable/useFavoris";
 
 const router = useRouter();
 const { user, logOut, isAdmin } = useAuth();
 
 const jeux = ref<Jeu[]>([]);
 const chargement = ref(true);
-const insertionEnCours = ref(false);
-const messageSeed = ref("");
-const erreurSeed = ref("");
+
+// Vue active : catalogue ou favoris
+const vueActive = ref<"catalogue" | "favoris">("catalogue");
 
 // Recherche
 const recherche = ref("");
@@ -209,6 +255,8 @@ const init = computed(
   () => user.value?.email?.charAt(0).toUpperCase() ?? "?"
 );
 
+const { favoris, chargerFavoris } = useFavoris();
+
 const plateformesDisponibles = computed(() => {
   const set = new Set<string>();
   jeux.value.forEach((jeu) => {
@@ -229,7 +277,31 @@ const genresDisponibles = computed(() => {
   return [...set].sort();
 });
 
+const jeuxFavoris = computed(() =>
+  jeux.value.filter((jeu) => jeu.id && favoris.value.includes(jeu.id))
+);
+
+const meilleurJeu = computed<Jeu | null>(() => {
+  const notes = jeux.value.filter(
+    (jeu) => Number(jeu.avis) > 0 && (Number(jeu.nbAvis ?? 0) >= 1)
+  );
+  if (!notes.length) return null;
+  return [...notes].sort((a, b) => Number(b.avis) - Number(a.avis))[0];
+});
+
+const messageVide = computed(() =>
+  vueActive.value === "favoris"
+    ? "Aucun favori pour le moment. Touchez le cœur sur un jeu pour l'ajouter."
+    : "Aucun jeu ne correspond à vos critères."
+);
+
 const jeuxAffiche = computed(() => {
+  if (vueActive.value === "favoris") {
+    return [...jeuxFavoris.value].sort(
+      (a, b) => Number(b.avis ?? 0) - Number(a.avis ?? 0)
+    );
+  }
+
   const q = recherche.value.trim().toLowerCase();
 
   const liste = jeux.value.filter((jeu) => {
@@ -307,6 +379,7 @@ const jeuxPagines = computed(() =>
 const hasMore = computed(
   () => nombreVisible.value < jeuxAffiche.value.length
 );
+
 const { nouveauxJeux, nombreNouveauxJeux, marquerCommeLus } =
   useNewGameNotification();
 
@@ -317,10 +390,11 @@ function fermerPopover() {
   marquerCommeLus();
 }
 
-function ouvrirJeu(id: string) {
+function ouvrirJeu(id: string | undefined) {
+  if (!id) return;
   popoverOuvert.value = false;
   marquerCommeLus();
-  router.push(`/fiche/${id}`);
+  router.push({ name: "Fiche", params: { id } });
 }
 
 function loadMore(event: InfiniteScrollCustomEvent) {
@@ -330,6 +404,7 @@ function loadMore(event: InfiniteScrollCustomEvent) {
 
 watch(
   [
+    vueActive,
     recherche,
     plateformeFiltre,
     genreFiltre,
@@ -370,6 +445,7 @@ async function charger() {
 }
 
 onIonViewWillEnter(() => {
+  void chargerFavoris();
   charger();
 });
 
@@ -384,23 +460,10 @@ ion-toolbar {
   --color: #ffffff;
 }
 
-ion-fab {
-  position: fixed;
-  right: calc(16px + env(safe-area-inset-right, 0px));
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  z-index: 9999;
-}
-
 .app-title {
   font-size: 1.1rem;
   font-weight: 700;
   letter-spacing: 0.4px;
-}
-
-.user-box {
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 .user-avatar {
@@ -415,31 +478,87 @@ ion-fab {
   font-weight: 700;
   font-size: 1rem;
   flex-shrink: 0;
-}
-
-.user-info {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-  text-align: right;
-}
-
-.email {
-  font-size: 0.78rem;
-  font-weight: 600;
-  max-width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin-inline-end: 2px;
 }
 
 ion-content {
   --background: #f4f6fa;
 }
 
+.segment-wrap {
+  padding: 8px 12px 4px;
+}
+
+.segment-wrap ion-segment,
+.filters ion-segment {
+  width: 100%;
+}
+
 .searchbar {
   --background: #ffffff;
-  padding-top: 8px;
+  padding-top: 4px;
+}
+
+.featured-banner {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  margin: 8px 12px 4px;
+  height: 140px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #141b2b;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(25, 35, 55, 0.12);
+}
+
+.featured-banner ion-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.featured-banner ion-img::part(image) {
+  object-fit: cover;
+}
+
+.featured-info {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: 14px 16px;
+  background: linear-gradient(transparent, rgba(20, 27, 43, 0.92));
+  color: #fff;
+}
+
+.featured-label {
+  display: block;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  opacity: 0.85;
+}
+
+.featured-title {
+  display: block;
+  margin-top: 2px;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.featured-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #ffd166;
+}
+
+.featured-rating ion-icon {
+  font-size: 0.9rem;
 }
 
 .filters {
@@ -485,14 +604,39 @@ ion-content {
   font-size: 0.8rem;
 }
 
-.spinner-container {
-  display: flex;
-  justify-content: center;
-  padding: 48px 0;
+.skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  padding: 0 16px;
 }
 
-.spinner-container ion-spinner {
-  color: var(--ion-color-primary);
+.skeleton-card {
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(25, 35, 55, 0.08);
+  padding-bottom: 16px;
+}
+
+.skeleton-cover {
+  width: 100%;
+  height: 190px;
+  border-radius: 18px 18px 0 0;
+}
+
+.skeleton-line {
+  display: block;
+  margin: 12px 16px 0;
+  height: 16px;
+  border-radius: 8px;
+}
+
+.skeleton-line.w-70 {
+  width: calc(70% - 32px);
+}
+
+.skeleton-line.w-40 {
+  width: calc(40% - 32px);
 }
 
 .empty {
@@ -501,26 +645,46 @@ ion-content {
   color: #737d90;
 }
 
-@media (max-width: 480px) {
-  .user-info {
-    display: none;
-  }
+.empty-icon {
+  font-size: 3rem;
+  color: #c3cad6;
+}
 
+.empty p {
+  margin: 12px 0 16px;
+}
+
+.notif-btn {
+  position: relative;
+  overflow: visible;
+}
+
+.notif-badge {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  font-size: 0.7rem;
+  border-radius: 999px;
+}
+
+.notif-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  color: #1c2434;
+}
+
+.notif-empty {
+  margin: 0;
+  color: #737d90;
+}
+
+@media (max-width: 480px) {
   .filters-row {
     grid-template-columns: 1fr;
   }
 
-  .notif-btn {
-    position: relative;
-    overflow: visible;
-  }
-
-  .notif-badge {
-    position: absolute;
-    top: 2px;
-    right: 0;
-    font-size: 0.7rem;
-    border-radius: 999px;
+  .skeleton-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

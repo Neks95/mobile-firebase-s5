@@ -6,6 +6,19 @@
           <ion-back-button default-href="/Accueil" />
         </ion-buttons>
         <ion-title>{{ jeu?.titre ?? "Fiche du jeu" }}</ion-title>
+        <ion-buttons slot="end">
+          <ion-button
+            v-if="jeu"
+            fill="clear"
+            :color="estFavori(jeu.id) ? 'danger' : 'dark'"
+            @click="basculer"
+          >
+            <ion-icon
+              slot="icon-only"
+              :icon="estFavori(jeu.id) ? heart : heartOutline"
+            />
+          </ion-button>
+        </ion-buttons>
       </ion-toolbar>
     </ion-header>
 
@@ -92,12 +105,15 @@ import {
   IonContent,
   IonButtons,
   IonBackButton,
+  IonButton,
   IonSpinner,
   IonImg,
   IonIcon,
 } from "@ionic/vue"
-import { star, starOutline } from "ionicons/icons"
+import { heart, heartOutline, star, starOutline } from "ionicons/icons"
 import { getJeuById, getNotesUser, noterJeu, type Jeu } from "@/jeux"
+import { useFavoris } from "@/composable/useFavoris"
+import { traduireErreur } from "@/services/erreurs"
 
 const route = useRoute()
 
@@ -107,6 +123,12 @@ const erreur = ref("")
 const photoPrincipale = ref("")
 const maNote = ref(0)
 const envoiNote = ref(false)
+
+const { estFavori, basculerFavori } = useFavoris()
+
+function basculer() {
+  void basculerFavori(jeu.value?.id)
+}
 
 async function charger() {
   chargement.value = true
@@ -124,8 +146,8 @@ async function charger() {
     photoPrincipale.value = data.photo_couverture
     maNote.value = await getNotesUser(id)
   } catch (error) {
-    erreur.value =
-      error instanceof Error ? error.message : "Erreur lors du chargement du jeu."
+    console.error("Erreur lors du chargement du jeu :", error);
+    erreur.value = traduireErreur(error, "Erreur lors du chargement du jeu.")
   } finally {
     chargement.value = false
   }
@@ -139,7 +161,8 @@ async function attribuerNote(note:number) {
     maNote.value = note;
     jeu.value.avis = newMoyenne;
   } catch (err) {
-    erreur.value = err instanceof Error ? err.message : "Erreur lors de l'envoi de la note.";
+    console.error("Erreur lors de l'envoi de la note :", err);
+    erreur.value = traduireErreur(err, "Erreur lors de l'envoi de la note.");
   }finally{
     envoiNote.value = false;
   }

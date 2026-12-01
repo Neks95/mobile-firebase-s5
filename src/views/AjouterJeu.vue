@@ -256,8 +256,11 @@ import {
   IonSpinner,
   IonTitle,
   IonToolbar,
+  toastController,
 } from "@ionic/vue";
 import { ajouterUnJeu, getJeux, type Jeu } from "@/jeux";
+import { envoyerNotificationNouveauJeu } from "@/services/fcmSender";
+import { traduireErreur } from "@/services/erreurs";
 
 const CLOUD_NAME = "p14xlmbv";
 const UPLOAD_PRESET = "jeux_mobile_unsigned";
@@ -436,14 +439,62 @@ async function submit() {
 
   envoi.value = true;
   try {
-    await ajouterUnJeu(jeu);
+    const jeuId = await ajouterUnJeu(jeu);
+    try {
+      const resultat = await envoyerNotificationNouveauJeu(jeuId, jeu.titre);
+      if (resultat.echecs > 0) {
+        console.warn("Certaines notifications n'ont pas pu être envoyées.");
+      }
+    } catch (notificationError) {
+      console.error(
+        "Le jeu est ajouté, mais l'envoi des notifications a échoué :",
+        notificationError
+      );
+    }
+
+    const toast = await toastController.create({
+      message: "Le jeu a été ajouté avec succès !",
+      duration: 2500,
+      position: "bottom",
+      color: "success",
+    });
+    await toast.present();
+
+    // Réinitialise le formulaire avant de naviguer.
+    resetFormulaire();
     router.replace("/accueil");
   } catch (e) {
-    erreur.value =
-      e instanceof Error ? e.message : "Erreur lors de l'ajout du jeu.";
+    console.error("Erreur lors de l'ajout du jeu :", e);
+    erreur.value = traduireErreur(e, "Erreur lors de l'ajout du jeu.");
+    const toast = await toastController.create({
+      message: erreur.value,
+      duration: 3000,
+      position: "bottom",
+      color: "danger",
+    });
+    await toast.present();
   } finally {
     envoi.value = false;
   }
+}
+
+function resetFormulaire() {
+  titre.value = "";
+  genreSelection.value = "";
+  nouveauGenre.value = "";
+  editeur.value = "";
+  anneeSortie.value = "";
+  categorie.value = "Solo";
+  plateforme.value = [];
+  prix.value = "";
+  avis.value = "";
+  pegi.value = 12;
+  taille.value = "";
+  photoCouverture.value = "";
+  photoDetailList.value = [];
+  enligne.value = false;
+  enLocal.value = false;
+  erreur.value = "";
 }
 </script>
 
