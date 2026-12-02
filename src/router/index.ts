@@ -65,7 +65,9 @@ router.beforeEach(async (to) => {
       return "/home";
     }
 
-    const { role } = useAuth();
+    const { role, attendreRoleResolu } = useAuth();
+    // Attend que le rôle soit chargé avant de vérifier les permissions
+    await attendreRoleResolu();
     if (!role.value || !rolesAutorises.includes(role.value)) {
       return "/refuser";
     }

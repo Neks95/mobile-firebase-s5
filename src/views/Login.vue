@@ -96,8 +96,8 @@ import { creerProfileUser } from "@/services/userService";
 import { insererTousLesJeux } from "@/jeux";
 import { traduireErreur } from "@/services/erreurs";
 
-const email = ref("");
-const password = ref("");
+const email = ref("tsiky@gmail.com");
+const password = ref("12345678");
 const isRegistering = ref(false);
 const user = ref<User | null>(null);
 const error = ref("");

@@ -1,4 +1,4 @@
-import { computed, readonly, ref } from "vue";
+import { computed, readonly, ref, watch } from "vue";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/firebase";
@@ -42,6 +42,9 @@ onAuthStateChanged(auth, (currentUser) => {
     return;
   }
 
+  // Réinitialise le rôle pendant le chargement : évite une redirection prématurée vers /refuser
+  role.value = null;
+
   const userDocRef = doc(db, "users", currentUser.uid);
   unsubscribeRole = onSnapshot(
     userDocRef,
@@ -68,6 +71,19 @@ onAuthStateChanged(auth, (currentUser) => {
   );
 });
 
+// Attend que le rôle soit résolu (non null) pour l'utilisateur connecté.
+function attendreRoleResolu(): Promise<void> {
+  if (role.value !== null) return Promise.resolve();
+  return new Promise((resolve) => {
+    const stop = watch(role, (valeur) => {
+      if (valeur !== null) {
+        stop();
+        resolve();
+      }
+    });
+  });
+}
+
 async function logOut() {
   await signOut(auth);
   await router.replace("/");
@@ -81,5 +97,6 @@ export function useAuth() {
     logOut,
     role,
     isAdmin,
+    attendreRoleResolu,
   };
 }
