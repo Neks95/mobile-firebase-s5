@@ -335,10 +335,8 @@ onMounted(async () => {
       new Set([...genresDisponibles.value, ...existants])
     ).sort((a, b) => a.localeCompare(b, "fr"));
   } catch {
-    // Garde la liste par défaut si Firestore est inaccessible
   }
 
-  // En mode édition, charge le jeu et pré-remplit le formulaire.
   if (estEdition.value && jeuId.value) {
     try {
       const jeu = await getJeuById(jeuId.value);
@@ -455,7 +453,6 @@ async function submit() {
   envoi.value = true;
   try {
     if (estEdition.value && jeuId.value) {
-      // En édition, on ne touche pas à nbAvis / sommeNotes (notes des utilisateurs).
       await mettreAJourJeu(jeuId.value, jeuBase);
       const toast = await toastController.create({
         message: "Le jeu a été modifié avec succès !",
@@ -467,7 +464,7 @@ async function submit() {
     } else {
       const nouveauJeu: Jeu = {
         ...jeuBase,
-        nbAvis: 0,
+        nbAvis: Number(avis.value) != 0 ? 1 : 0 ,
         sommeNotes: Number(avis.value) || 0,
       };
       const id = await ajouterUnJeu(nouveauJeu);

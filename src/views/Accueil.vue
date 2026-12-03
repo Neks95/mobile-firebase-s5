@@ -36,7 +36,14 @@
     </ion-header>
 
     <ion-content>
-      <!-- Sélecteur de vue : Catalogue / Favoris -->
+      <ion-refresher slot="fixed" @ionRefresh="rafraichir($event)">
+        <ion-refresher-content
+          pulling-icon="chevron-down-circle-outline"
+          pulling-text="Tirer pour rafraîchir"
+          refreshing-spinner="crescent"
+          refreshing-text="Chargement..."
+        />
+      </ion-refresher>
       <div class="segment-wrap">
         <ion-segment v-model="vueActive">
           <ion-segment-button value="catalogue">
@@ -233,6 +240,9 @@ import {
   IonToolbar,
   onIonViewWillEnter,
   type InfiniteScrollCustomEvent,
+  IonRefresher,
+  IonRefresherContent,
+  type RefresherCustomEvent,
 } from "@ionic/vue";
 import {
   add,
@@ -270,13 +280,11 @@ const gratuitUniquement = ref(false);
 const enligneFiltre = ref(false);
 const enLocalFiltre = ref(false);
 
-// Tri
+
 const tri = ref("avis");
 
-// Panneau de filtres (repliable)
 const filtresOuverts = ref(false);
 
-// Pagination
 const taillePage = 9;
 const nombreVisible = ref(taillePage);
 
@@ -491,6 +499,11 @@ onIonViewWillEnter(() => {
 
 function allerAjouter() {
   router.push("/ajouter");
+}
+
+async function rafraichir(event: RefresherCustomEvent) {
+  await charger();
+  event.target.complete();
 }
 </script>
 
