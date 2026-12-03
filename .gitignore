@@ -17,6 +17,8 @@ $RECYCLE.BIN/
 log.txt
 npm-debug.log*
 .env.local
+/src/assets/firebase-service-account.json
+/src/assets/*firebase-adminsdk*.json
 
 /.idea
 /.ionic
