@@ -11,9 +11,6 @@
               {{ nombreNouveauxJeux > 99 ? "99+" : nombreNouveauxJeux }}
             </ion-badge>
           </ion-button>
-          <ion-button v-if="isAdmin" fill="clear" @click="allerAjouter()" title="Ajouter un jeu">
-            <ion-icon slot="icon-only" :icon="add" />
-          </ion-button>
           <ion-button fill="clear" color="danger" @click="logOut()" title="Se déconnecter">
             <ion-icon slot="icon-only" :icon="logOutOutline" />
           </ion-button>
@@ -68,8 +65,28 @@
           </div>
         </div>
 
-        <!-- Filtres -->
-        <div class="filters">
+        <!-- Barre des filtres -->
+        <div class="filter-bar">
+          <ion-button fill="clear" size="small" @click="filtresOuverts = !filtresOuverts">
+            <ion-icon slot="start" :icon="optionsOutline" />
+            Filtres
+            <ion-badge v-if="nombreFiltresActifs > 0" color="primary" class="filter-badge">
+              {{ nombreFiltresActifs }}
+            </ion-badge>
+          </ion-button>
+          <ion-button
+            v-if="nombreFiltresActifs > 0"
+            fill="clear"
+            size="small"
+            color="danger"
+            @click="reinitialiserFiltres"
+          >
+            Réinitialiser
+          </ion-button>
+        </div>
+
+        <!-- Filtres (repliables) -->
+        <div v-show="filtresOuverts" class="filters">
           <ion-segment v-model="categorieFiltre">
             <ion-segment-button value="all">
               <ion-label>Tous</ion-label>
@@ -173,6 +190,12 @@
         <ion-infinite-scroll-content loading-spinner="crescent" loading-text="Chargement..." />
       </ion-infinite-scroll>
     </ion-content>
+
+    <ion-fab v-if="isAdmin" vertical="bottom" horizontal="end" slot="fixed">
+      <ion-fab-button @click="allerAjouter">
+        <ion-icon :icon="add" />
+      </ion-fab-button>
+    </ion-fab>
   </ion-page>
 </template>
 
@@ -186,6 +209,8 @@ import {
   IonCheckbox,
   IonCol,
   IonContent,
+  IonFab,
+  IonFabButton,
   IonGrid,
   IonHeader,
   IonIcon,
@@ -214,6 +239,7 @@ import {
   heartOutline,
   logOutOutline,
   notificationsOutline,
+  optionsOutline,
   searchOutline,
   star,
 } from "ionicons/icons";
@@ -246,6 +272,9 @@ const enLocalFiltre = ref(false);
 
 // Tri
 const tri = ref("avis");
+
+// Panneau de filtres (repliable)
+const filtresOuverts = ref(false);
 
 // Pagination
 const taillePage = 9;
@@ -294,6 +323,17 @@ const messageVide = computed(() =>
     ? "Aucun favori pour le moment. Touchez le cœur sur un jeu pour l'ajouter."
     : "Aucun jeu ne correspond à vos critères."
 );
+
+const nombreFiltresActifs = computed(() => {
+  let nombre = 0;
+  if (categorieFiltre.value !== "all") nombre += 1;
+  if (plateformeFiltre.value) nombre += 1;
+  if (genreFiltre.value) nombre += 1;
+  if (gratuitUniquement.value) nombre += 1;
+  if (enligneFiltre.value) nombre += 1;
+  if (enLocalFiltre.value) nombre += 1;
+  return nombre;
+});
 
 const jeuxAffiche = computed(() => {
   if (vueActive.value === "favoris") {
@@ -497,6 +537,24 @@ ion-content {
 .searchbar {
   --background: #ffffff;
   padding-top: 4px;
+}
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+}
+
+.filter-bar ion-button {
+  margin: 0;
+  font-size: 0.85rem;
+  text-transform: none;
+}
+
+.filter-badge {
+  margin-left: 6px;
+  border-radius: 999px;
 }
 
 .featured-banner {

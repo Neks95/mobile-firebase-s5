@@ -5,7 +5,7 @@
         <ion-buttons slot="start">
           <ion-back-button default-href="/accueil" />
         </ion-buttons>
-        <ion-title>Ajouter un jeu</ion-title>
+        <ion-title>{{ estEdition ? "Modifier le jeu" : "Ajouter un jeu" }}</ion-title>
       </ion-toolbar>
     </ion-header>
 
@@ -227,7 +227,7 @@
           type="submit"
           :disabled="envoi || uploadingCover || uploadingDetails"
         >
-          {{ envoi ? "Ajout en cours..." : "Ajouter le jeu" }}
+          {{ envoi ? (estEdition ? "Modification en cours..." : "Ajout en cours...") : (estEdition ? "Modifier le jeu" : "Ajouter le jeu") }}
         </ion-button>
       </form>
     </ion-content>
@@ -235,8 +235,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import {
   IonBackButton,
   IonButton,
@@ -258,7 +258,7 @@ import {
   IonToolbar,
   toastController,
 } from "@ionic/vue";
-import { ajouterUnJeu, getJeux, type Jeu } from "@/jeux";
+import { ajouterUnJeu, getJeuById, getJeux, mettreAJourJeu, type Jeu } from "@/jeux";
 import { envoyerNotificationNouveauJeu } from "@/services/fcmSender";
 import { traduireErreur } from "@/services/erreurs";
 
@@ -266,6 +266,13 @@ const CLOUD_NAME = "p14xlmbv";
 const UPLOAD_PRESET = "jeux_mobile_unsigned";
 
 const router = useRouter();
+const route = useRoute();
+
+const jeuId = computed(() => {
+  const id = route.params.id;
+  return Array.isArray(id) ? id[0] : id;
+});
+const estEdition = computed(() => !!jeuId.value);
 
 const plateformes = [
   "PC",
@@ -329,6 +336,16 @@ onMounted(async () => {
     ).sort((a, b) => a.localeCompare(b, "fr"));
   } catch {
     // Garde la liste par défaut si Firestore est inaccessible
+  }
+
+  // En mode édition, charge le jeu et pré-remplit le formulaire.
+  if (estEdition.value && jeuId.value) {
+    try {
+      const jeu = await getJeuById(jeuId.value);
+      remplirFormulaire(jeu);
+    } catch (e) {
+      erreur.value = traduireErreur(e, "Impossible de charger le jeu à modifier.");
+    }
   }
 });
 
@@ -413,7 +430,7 @@ async function submit() {
     return;
   }
 
-  const jeu: Jeu = {
+  const jeuBase: Omit<Jeu, "nbAvis" | "sommeNotes"> = {
     titre: titre.value.trim(),
     genre: genreFinal,
     editeur: editeur.value.trim(),
@@ -421,8 +438,6 @@ async function submit() {
     categorie: categorie.value === "Multiplayer" ? "Multiplayer" : "Solo",
     plateforme: plateforme.value,
     prix: prix.value.trim() || "0",
-    nbAvis : 0,
-    sommeNotes : Number(avis.value) || 0,
     avis: Number(avis.value) || 0,
     pegi: Number(pegi.value) || 3,
     taille: Number(taille.value) || 0,
@@ -439,33 +454,50 @@ async function submit() {
 
   envoi.value = true;
   try {
-    const jeuId = await ajouterUnJeu(jeu);
-    try {
-      const resultat = await envoyerNotificationNouveauJeu(jeuId, jeu.titre);
-      if (resultat.echecs > 0) {
-        console.warn("Certaines notifications n'ont pas pu être envoyées.");
+    if (estEdition.value && jeuId.value) {
+      // En édition, on ne touche pas à nbAvis / sommeNotes (notes des utilisateurs).
+      await mettreAJourJeu(jeuId.value, jeuBase);
+      const toast = await toastController.create({
+        message: "Le jeu a été modifié avec succès !",
+        duration: 2500,
+        position: "bottom",
+        color: "success",
+      });
+      await toast.present();
+    } else {
+      const nouveauJeu: Jeu = {
+        ...jeuBase,
+        nbAvis: 0,
+        sommeNotes: Number(avis.value) || 0,
+      };
+      const id = await ajouterUnJeu(nouveauJeu);
+      try {
+        const resultat = await envoyerNotificationNouveauJeu(id, nouveauJeu.titre);
+        if (resultat.echecs > 0) {
+          console.warn("Certaines notifications n'ont pas pu être envoyées.");
+        }
+      } catch (notificationError) {
+        console.error(
+          "Le jeu est ajouté, mais l'envoi des notifications a échoué :",
+          notificationError
+        );
       }
-    } catch (notificationError) {
-      console.error(
-        "Le jeu est ajouté, mais l'envoi des notifications a échoué :",
-        notificationError
-      );
-    }
 
-    const toast = await toastController.create({
-      message: "Le jeu a été ajouté avec succès !",
-      duration: 2500,
-      position: "bottom",
-      color: "success",
-    });
-    await toast.present();
+      const toast = await toastController.create({
+        message: "Le jeu a été ajouté avec succès !",
+        duration: 2500,
+        position: "bottom",
+        color: "success",
+      });
+      await toast.present();
+    }
 
     // Réinitialise le formulaire avant de naviguer.
     resetFormulaire();
     router.replace("/accueil");
   } catch (e) {
-    console.error("Erreur lors de l'ajout du jeu :", e);
-    erreur.value = traduireErreur(e, "Erreur lors de l'ajout du jeu.");
+    console.error("Erreur lors de l'enregistrement du jeu :", e);
+    erreur.value = traduireErreur(e, "Erreur lors de l'enregistrement du jeu.");
     const toast = await toastController.create({
       message: erreur.value,
       duration: 3000,
@@ -476,6 +508,25 @@ async function submit() {
   } finally {
     envoi.value = false;
   }
+}
+
+function remplirFormulaire(jeu: Jeu) {
+  titre.value = jeu.titre ?? "";
+  genreSelection.value = jeu.genre ?? "";
+  editeur.value = jeu.editeur ?? "";
+  anneeSortie.value = String(jeu.anneeSortie ?? "");
+  categorie.value = jeu.categorie === "Multiplayer" ? "Multiplayer" : "Solo";
+  plateforme.value = Array.isArray(jeu.plateforme) ? [...jeu.plateforme] : [];
+  prix.value = String(jeu.prix ?? "");
+  avis.value = String(jeu.avis ?? "");
+  pegi.value = Number(jeu.pegi ?? 12);
+  taille.value = String(jeu.taille ?? "");
+  photoCouverture.value = jeu.photo_couverture ?? "";
+  photoDetailList.value = Array.isArray(jeu.photo_detail)
+    ? [...jeu.photo_detail]
+    : [];
+  enligne.value = jeu.enligne === true;
+  enLocal.value = jeu.enLocal === true;
 }
 
 function resetFormulaire() {

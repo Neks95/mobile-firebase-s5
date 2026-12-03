@@ -40,6 +40,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, roles: ["admin"] },
   },
   {
+    path: "/modifier/:id",
+    name: "ModifierJeu",
+    component: AjouterJeu,
+    meta: { requiresAuth: true, roles: ["admin"] },
+  },
+  {
     path: "/refuser",
     name: "Refuser",
     component: AccesRefuse,

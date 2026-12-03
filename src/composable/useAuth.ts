@@ -42,7 +42,6 @@ onAuthStateChanged(auth, (currentUser) => {
     return;
   }
 
-  // Réinitialise le rôle pendant le chargement : évite une redirection prématurée vers /refuser
   role.value = null;
 
   const userDocRef = doc(db, "users", currentUser.uid);
@@ -71,7 +70,16 @@ onAuthStateChanged(auth, (currentUser) => {
   );
 });
 
-// Attend que le rôle soit résolu (non null) pour l'utilisateur connecté.
+watch(user, (currentUser) => {
+  if (!currentUser) return;
+  void router.isReady().then(() => {
+    const path = router.currentRoute.value.path;
+    if (path === "/home" || path === "/") {
+      void router.replace("/accueil");
+    }
+  });
+});
+
 function attendreRoleResolu(): Promise<void> {
   if (role.value !== null) return Promise.resolve();
   return new Promise((resolve) => {

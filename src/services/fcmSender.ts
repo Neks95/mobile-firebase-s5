@@ -49,8 +49,7 @@ function getServiceAccount(): ServiceAccount {
     !serviceAccount.private_key
   ) {
     throw new Error(
-      "Clé de compte de service manquante ou invalide. Ajoutez " +
-        "src/assets/firebase-service-account.json (voir src/assets/README.md)."
+      "Clé de compte de service manquante ou invalide. Ajoutez "
     );
   }
 
@@ -159,7 +158,7 @@ export async function envoyerNotificationNouveauJeu(
   titre: string
 ): Promise<{ total: number; envoyes: number; echecs: number }> {
   const utilisateurs = await getDocs(collection(db, "users"));
-  const message = `${titre} vient d'être ajouté.`;
+  const message = `${titre} vient d'être ajouté au catalogue de jeux !`;
 
   for (let debut = 0; debut < utilisateurs.docs.length; debut += 500) {
     const lot = writeBatch(db);

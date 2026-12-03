@@ -1,4 +1,4 @@
-import { collection, addDoc, getDocs, getDoc, doc, runTransaction, serverTimestamp } from "firebase/firestore";
+import { collection, addDoc, getDocs, getDoc, doc, runTransaction, serverTimestamp, updateDoc, deleteDoc } from "firebase/firestore";
 import { auth, db } from "./firebase"; // Votre instance Firestore
 
 const CLOUD_NAME = "p14xlmbv";
@@ -422,6 +422,24 @@ export async function insererTousLesJeux(): Promise<void> {
   for (const jeu of jeuxDeTest) {
     await ajouterUnJeu(jeu);
   }
+}
+
+export async function mettreAJourJeu(
+  id: string,
+  donneesJeu: Partial<Jeu>
+): Promise<void> {
+  const jeuFormate: Partial<Jeu> = { ...donneesJeu };
+  if (typeof jeuFormate.photo_couverture === "string") {
+    jeuFormate.photo_couverture = toCloudinaryUrl(jeuFormate.photo_couverture);
+  }
+  if (Array.isArray(jeuFormate.photo_detail)) {
+    jeuFormate.photo_detail = jeuFormate.photo_detail.map(toCloudinaryUrl);
+  }
+  await updateDoc(doc(db, "jeux", id), jeuFormate);
+}
+
+export async function supprimerJeu(id: string): Promise<void> {
+  await deleteDoc(doc(db, "jeux", id));
 }
 
 export async function getNotesUser(jeuId:string): Promise<number> {

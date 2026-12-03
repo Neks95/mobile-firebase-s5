@@ -18,6 +18,24 @@
               :icon="estFavori(jeu.id) ? heart : heartOutline"
             />
           </ion-button>
+          <ion-button
+            v-if="jeu && isAdmin"
+            fill="clear"
+            color="primary"
+            title="Modifier"
+            @click="modifier"
+          >
+            <ion-icon slot="icon-only" :icon="createOutline" />
+          </ion-button>
+          <ion-button
+            v-if="jeu && isAdmin"
+            fill="clear"
+            color="danger"
+            title="Supprimer"
+            @click="confirmerSuppression"
+          >
+            <ion-icon slot="icon-only" :icon="trashOutline" />
+          </ion-button>
         </ion-buttons>
       </ion-toolbar>
     </ion-header>
@@ -96,7 +114,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue"
-import { useRoute } from "vue-router"
+import { useRoute, useRouter } from "vue-router"
 import {
   IonPage,
   IonHeader,
@@ -109,13 +127,18 @@ import {
   IonSpinner,
   IonImg,
   IonIcon,
+  alertController,
+  toastController,
 } from "@ionic/vue"
-import { heart, heartOutline, star, starOutline } from "ionicons/icons"
-import { getJeuById, getNotesUser, noterJeu, type Jeu } from "@/jeux"
+import { createOutline, heart, heartOutline, star, starOutline, trashOutline } from "ionicons/icons"
+import { getJeuById, getNotesUser, noterJeu, supprimerJeu, type Jeu } from "@/jeux"
 import { useFavoris } from "@/composable/useFavoris"
 import { traduireErreur } from "@/services/erreurs"
+import { useAuth } from "@/composable/useAuth"
 
 const route = useRoute()
+const router = useRouter()
+const { isAdmin } = useAuth()
 
 const jeu = ref<Jeu | undefined>(undefined)
 const chargement = ref(true)
@@ -128,6 +151,55 @@ const { estFavori, basculerFavori } = useFavoris()
 
 function basculer() {
   void basculerFavori(jeu.value?.id)
+}
+
+function modifier() {
+  if (jeu.value?.id) {
+    router.push({ name: "ModifierJeu", params: { id: jeu.value.id } })
+  }
+}
+
+async function confirmerSuppression() {
+  if (!jeu.value?.id) return
+  const alert = await alertController.create({
+    header: "Supprimer le jeu",
+    message: `Voulez-vous vraiment supprimer « ${jeu.value.titre} » ?`,
+    buttons: [
+      { text: "Annuler", role: "cancel" },
+      {
+        text: "Supprimer",
+        role: "destructive",
+        handler: () => {
+          void supprimer()
+        },
+      },
+    ],
+  })
+  await alert.present()
+}
+
+async function supprimer() {
+  if (!jeu.value?.id) return
+  try {
+    await supprimerJeu(jeu.value.id)
+    const toast = await toastController.create({
+      message: "Le jeu a été supprimé.",
+      duration: 2500,
+      position: "bottom",
+      color: "success",
+    })
+    await toast.present()
+    router.replace("/accueil")
+  } catch (e) {
+    console.error("Erreur lors de la suppression :", e)
+    const toast = await toastController.create({
+      message: traduireErreur(e, "Erreur lors de la suppression."),
+      duration: 3000,
+      position: "bottom",
+      color: "danger",
+    })
+    await toast.present()
+  }
 }
 
 async function charger() {

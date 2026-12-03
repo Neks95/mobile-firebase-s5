@@ -45,7 +45,6 @@ function demarrerEcoute(uid: string) {
           const data = notification.data();
           const message =
             typeof data.message === "string" ? data.message : "Nouveau jeu ajouté.";
-
           return {
             id: notification.id,
             jeuId:
