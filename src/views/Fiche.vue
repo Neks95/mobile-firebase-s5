@@ -138,7 +138,7 @@ import { useAuth } from "@/composable/useAuth"
 
 const route = useRoute()
 const router = useRouter()
-const { isAdmin } = useAuth()
+const { isAdmin,user } = useAuth()
 
 const jeu = ref<Jeu | undefined>(undefined)
 const chargement = ref(true)
@@ -147,7 +147,7 @@ const photoPrincipale = ref("")
 const maNote = ref(0)
 const envoiNote = ref(false)
 
-const { estFavori, basculerFavori } = useFavoris()
+const { estFavori, basculerFavori } = useFavoris(user.value?.uid)
 
 function basculer() {
   void basculerFavori(jeu.value?.id)
@@ -226,7 +226,7 @@ async function charger() {
 }
 
 async function attribuerNote(note:number) {
-  if(!jeu.value?.id || envoiNote.value) return 
+  if(!jeu.value?.id || envoiNote.value) return
   envoiNote.value = true;
   try {
     const newMoyenne = await noterJeu(jeu.value.id, note);

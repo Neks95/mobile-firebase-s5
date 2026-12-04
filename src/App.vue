@@ -10,14 +10,14 @@ import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { IonApp, IonRouterOutlet, toastController } from "@ionic/vue";
 import router from "@/router";
+import { useAuth } from "@/composable/useAuth";
 import { useFavoris } from "@/composable/useFavoris";
 
 let notificationListeners: PluginListenerHandle[] = [];
 
 onMounted(async () => {
-  // Charge les favoris localement (Preferences), dès le démarrage.
-  const { chargerFavoris } = useFavoris();
-  void chargerFavoris();
+  const { user } = useAuth();
+  useFavoris(() => user.value?.uid);
 
   if (Capacitor.getPlatform() !== "android") return;
 
