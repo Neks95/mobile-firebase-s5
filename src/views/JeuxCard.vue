@@ -11,6 +11,7 @@
         fill="clear"
         type="button"
         :color="estFavori(jeux.id) ? 'danger' : 'light'"
+        :disabled="!peutGererFavoris"
         @click.stop.prevent="basculer(jeux.id)"
       >
         <ion-icon
@@ -57,13 +58,19 @@ import {
 
 import { heart, heartOutline, star } from "ionicons/icons";
 import type { Jeu } from "@/jeux";
+import { useAuth } from "@/composable/useAuth";
 import { useFavoris } from "@/composable/useFavoris";
+import {computed} from "vue";
 
 defineProps<{
   jeux: Jeu;
 }>();
 
-const { estFavori, basculerFavori } = useFavoris();
+
+const { user } = useAuth();
+const { estFavori, basculerFavori } = useFavoris(() => user.value?.uid);
+
+const peutGererFavoris = computed(() => !!user.value?.uid);
 
 function basculer(id: string | undefined) {
   void basculerFavori(id);
@@ -133,6 +140,10 @@ function basculer(id: string | undefined) {
 
 .fav-btn ion-icon {
   font-size: 1.15rem;
+}
+
+.fav-btn[disabled] {
+  opacity: 0.5;
 }
 
 ion-card-header {
