@@ -1,80 +1,155 @@
-import { computed, readonly, ref } from "vue";
+import {
+  computed,
+  ref,
+  unref,
+  watch,
+  type Ref,
+} from "vue";
 import { Preferences } from "@capacitor/preferences";
 
-const CLE_FAVORIS = "favoris-jeux";
+const PREFIXE_CLE = "favoris-jeux";
 
-// État partagé entre tous les composants (Accueil, JeuxCard, Fiche...)
-const favoris = ref<string[]>([]);
+function cleDe(personneId: string): string {
+  return `${PREFIXE_CLE}:${encodeURIComponent(personneId)}`;
+}
 
-let chargementEnCours: Promise<void> | null = null;
-let dejaCharge = false;
+interface EtatFavoris {
+  favoris: Ref<string[]>;
+  chargement: Promise<void> | null;
+  charge: boolean;
+}
 
-function chargerFavoris(): Promise<void> {
-  if (dejaCharge) return Promise.resolve();
-  if (chargementEnCours) return chargementEnCours;
+const etats = new Map<string, EtatFavoris>();
 
-  chargementEnCours = (async () => {
+function obtenirEtat(personneId: string): EtatFavoris {
+  let etat = etats.get(personneId);
+  if (!etat) {
+    etat = { favoris: ref<string[]>([]), chargement: null, charge: false };
+    etats.set(personneId, etat);
+  }
+  return etat;
+}
+
+function chargerFavoris(personneId: string): Promise<void> {
+  const etat = obtenirEtat(personneId);
+  if (etat.charge) return Promise.resolve();
+  if (etat.chargement) return etat.chargement;
+
+  etat.chargement = (async () => {
     try {
-      const { value } = await Preferences.get({ key: CLE_FAVORIS });
+      const { value } = await Preferences.get({ key: cleDe(personneId) });
       if (value) {
         const parse = JSON.parse(value);
-        favoris.value = Array.isArray(parse)
+        etat.favoris.value = Array.isArray(parse)
           ? parse.filter((id): id is string => typeof id === "string")
           : [];
       } else {
-        favoris.value = [];
+        etat.favoris.value = [];
       }
     } catch (error) {
-      console.error("Erreur lors de la lecture des favoris :", error);
-      favoris.value = [];
+      console.error(
+        `Erreur lors de la lecture des favoris de "${personneId}" :`,
+        error,
+      );
+      etat.favoris.value = [];
     } finally {
-      dejaCharge = true;
+      etat.charge = true;
+      etat.chargement = null;
     }
   })();
 
-  return chargementEnCours;
+  return etat.chargement;
 }
 
-async function persisterFavoris(): Promise<void> {
+async function persisterFavoris(personneId: string): Promise<void> {
+  const etat = obtenirEtat(personneId);
   try {
     await Preferences.set({
-      key: CLE_FAVORIS,
-      value: JSON.stringify(favoris.value),
+      key: cleDe(personneId),
+      value: JSON.stringify(etat.favoris.value),
     });
   } catch (error) {
-    console.error("Erreur lors de l'écriture des favoris :", error);
+    console.error(
+      `Erreur lors de l'écriture des favoris de "${personneId}" :`,
+      error,
+    );
   }
 }
 
-export function useFavoris() {
+type SourcePersonne =
+  | string
+  | null
+  | undefined
+  | Ref<string | null | undefined>
+  | (() => string | null | undefined);
+
+function resoudrePersonne(source: SourcePersonne): string | null {
+  const valeur = typeof source === "function" ? source() : unref(source);
+  return valeur ?? null;
+}
+
+export function useFavoris(sourcePersonne: SourcePersonne) {
+  // Accepte un id brut, une ref ou un getter -> réactif aux changements de personne
+  const personneId = computed<string | null>(() => resoudrePersonne(sourcePersonne));
+
+  const favoris = computed<string[]>(() => {
+    const id = personneId.value;
+    return id ? obtenirEtat(id).favoris.value : [];
+  });
+
   const favorisSet = computed(() => new Set(favoris.value));
 
-  function estFavori(id: string | undefined): boolean {
-    return !!id && favoris.value.includes(id);
+  // Recharge automatiquement quand la personne change (et au montage)
+  watch(
+    personneId,
+    (id) => {
+      if (id) void chargerFavoris(id);
+    },
+    { immediate: true },
+  );
+
+  function estFavori(idJeu: string | undefined): boolean {
+    return !!idJeu && favoris.value.includes(idJeu);
   }
 
-  async function basculerFavori(id: string | undefined): Promise<void> {
-    if (!id) return;
-    if (favoris.value.includes(id)) {
-      favoris.value = favoris.value.filter((fav) => fav !== id);
-    } else {
-      favoris.value = [...favoris.value, id];
+  async function basculerFavori(idJeu: string | undefined): Promise<void> {
+    const id = personneId.value;
+    if (!id || !idJeu) return;
+
+    const etat = obtenirEtat(id);
+    etat.favoris.value = etat.favoris.value.includes(idJeu)
+      ? etat.favoris.value.filter((fav) => fav !== idJeu)
+      : [...etat.favoris.value, idJeu];
+
+    await persisterFavoris(id);
+  }
+
+  async function retirerFavori(idJeu: string | undefined): Promise<void> {
+    const id = personneId.value;
+    if (!id || !idJeu) return;
+
+    const etat = obtenirEtat(id);
+    etat.favoris.value = etat.favoris.value.filter((fav) => fav !== idJeu);
+
+    await persisterFavoris(id);
+  }
+
+  // Permet de forcer un rechargement (ex. après synchro distante)
+  async function recharger(): Promise<void> {
+    const id = personneId.value;
+    if (id) {
+      obtenirEtat(id).charge = false;
+      await chargerFavoris(id);
     }
-    await persisterFavoris();
-  }
-
-  async function retirerFavori(id: string | undefined): Promise<void> {
-    if (!id) return;
-    favoris.value = favoris.value.filter((fav) => fav !== id);
-    await persisterFavoris();
   }
 
   return {
-    favoris: readonly(favoris),
+    personneId,
+    favoris,
     favorisSet,
     estFavori,
     basculerFavori,
     retirerFavori,
-    chargerFavoris,
+    recharger,
   };
 }

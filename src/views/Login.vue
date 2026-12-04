@@ -33,13 +33,27 @@
           <ion-icon slot="start" :icon="lockClosedOutline" />
           <ion-input
             v-model="password"
-            type="password"
+            :type="motDePasseVisible ? 'text' : 'password'"
             label="Mot de passe"
             label-placement="stacked"
             autocomplete="current-password"
             placeholder="Votre mot de passe"
             required
-          />
+          >
+            <ion-button
+              slot="end"
+              fill="clear"
+              type="button"
+              class="toggle-mdp"
+              :aria-label="motDePasseVisible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+              @click="motDePasseVisible = !motDePasseVisible"
+            >
+              <ion-icon
+                slot="icon-only"
+                :icon="motDePasseVisible ? eyeOffOutline : eyeOutline"
+              />
+            </ion-button>
+          </ion-input>
         </ion-item>
 
         <p v-if="error" role="alert" class="error">{{ error }}</p>
@@ -86,6 +100,8 @@ import {
   useIonRouter,
 } from "@ionic/vue";
 import {
+  eyeOffOutline,
+  eyeOutline,
   gameControllerOutline,
   lockClosedOutline,
   mailOutline,
@@ -103,6 +119,9 @@ const user = ref<User | null>(null);
 const error = ref("");
 const ionRouter = useIonRouter();
 const enCours = ref(false);
+
+// 👁️ Visibilité du mot de passe
+const motDePasseVisible = ref(false);
 
 let unsubscribe: (() => void) | undefined;
 
@@ -137,8 +156,6 @@ async function submit() {
 async function logOut() {
   await signOut(auth);
 }
-
-
 </script>
 
 <style scoped>
@@ -200,6 +217,21 @@ ion-content {
   color: #3659d9;
   font-size: 1.2rem;
   margin-right: 6px;
+}
+
+/* 👁️ Bouton toggle mot de passe */
+.toggle-mdp {
+  margin: 0;
+  height: 34px;
+  width: 34px;
+  --padding-start: 0;
+  --padding-end: 0;
+  --color: #737d90;
+}
+
+.toggle-mdp ion-icon {
+  font-size: 1.15rem;
+  margin: 0;
 }
 
 .error {

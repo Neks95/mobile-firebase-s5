@@ -280,7 +280,6 @@ const gratuitUniquement = ref(false);
 const enligneFiltre = ref(false);
 const enLocalFiltre = ref(false);
 
-
 const tri = ref("avis");
 
 const filtresOuverts = ref(false);
@@ -292,7 +291,7 @@ const init = computed(
   () => user.value?.email?.charAt(0).toUpperCase() ?? "?"
 );
 
-const { favoris, chargerFavoris } = useFavoris();
+const { favoris, recharger } = useFavoris(() => user.value?.uid);
 
 const plateformesDisponibles = computed(() => {
   const set = new Set<string>();
@@ -493,7 +492,8 @@ async function charger() {
 }
 
 onIonViewWillEnter(() => {
-  void chargerFavoris();
+  // useFavoris se charge tout seul via son watch(immediate: true).
+  // On n'appelle donc plus chargerFavoris() ici.
   charger();
 });
 
@@ -502,7 +502,8 @@ function allerAjouter() {
 }
 
 async function rafraichir(event: RefresherCustomEvent) {
-  await charger();
+  // On recharge les jeux ET les favoris de la personne courante
+  await Promise.all([charger(), recharger()]);
   event.target.complete();
 }
 </script>
